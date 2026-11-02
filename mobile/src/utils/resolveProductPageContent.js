@@ -41,21 +41,15 @@ function hasNutritionData(nutrition) {
   );
 }
 
-function buildSpecs(product, lineDefaults, ui) {
-  const line = resolveProductLineFromProduct(product);
-  const lineMeta = line ? getProductLinePageContent(line) : null;
-  const rows = [
-    { key: "brand", label: ui.specLabels.brand, value: pickString(product?.brand, ui.brandDefault) },
-    {
-      key: "category",
-      label: ui.specLabels.category,
-      value: pickString(product?.category || product?.productType, lineMeta?.eyebrow || PRODUCT_SCREEN.categoryFallback),
-    },
-    { key: "unit", label: ui.specLabels.unit, value: pickString(product?.unit, PRODUCT_SCREEN.unitFallback) },
-    product?.sku ? { key: "sku", label: ui.specLabels.sku, value: String(product.sku) } : null,
-    { key: "origin", label: ui.specLabels.origin, value: ui.originDefault },
-  ].filter(Boolean);
-  return rows.length ? rows : [];
+function buildSpecs(product, lineDefaults) {
+  const pack = pickString(product?.unit);
+  const rows = [];
+  if (pack) rows.push({ key: "pack", label: "Pack", value: pack });
+  for (const row of lineDefaults?.specs || []) {
+    const value = pickString(row?.value);
+    if (value) rows.push({ key: row.key, label: row.label, value });
+  }
+  return rows;
 }
 
 /**
@@ -93,8 +87,7 @@ export function resolveProductPageContent(product, { shelfMatch = false, lineKey
     Boolean(storyLegend) && normalizeCopy(storyLegend) !== normalizeCopy(description);
 
   const usps = Array.isArray(product?.usps) ? product.usps.filter(Boolean) : [];
-  const featureCards =
-    usps.length >= 1 ? mapUspsToFeatures(usps) : pickArray(lineDefaults?.features, []);
+  const featureCards = usps.length >= 1 ? mapUspsToFeatures(usps) : [];
 
   const nutritionRaw = product?.nutrition;
   const nutrition = hasNutritionData(nutritionRaw)
@@ -104,12 +97,7 @@ export function resolveProductPageContent(product, { shelfMatch = false, lineKey
         tableHead: pickString(nutritionRaw.tableHead, lineDefaults?.nutrition?.tableHead || "Per 100 g"),
         tableSub: pickString(nutritionRaw.tableSub, lineDefaults?.nutrition?.tableSub || ""),
         rows: pickArray(nutritionRaw.rows, lineDefaults?.nutrition?.rows || []),
-        card: {
-          title: pickString(nutritionRaw.cardTitle, lineDefaults?.nutrition?.card?.title || ""),
-          body: pickString(nutritionRaw.cardBody, lineDefaults?.nutrition?.card?.body || ""),
-          tags: pickArray(nutritionRaw.cardTags, lineDefaults?.nutrition?.card?.tags || []),
-          footer: pickString(nutritionRaw.cardFooter, lineDefaults?.nutrition?.card?.footer || ""),
-        },
+        card: null,
       }
     : lineDefaults?.nutrition
       ? {
@@ -118,7 +106,7 @@ export function resolveProductPageContent(product, { shelfMatch = false, lineKey
           tableHead: lineDefaults.nutrition.tableHead,
           tableSub: lineDefaults.nutrition.tableSub,
           rows: lineDefaults.nutrition.rows,
-          card: lineDefaults.nutrition.card,
+          card: null,
         }
       : null;
 
@@ -132,18 +120,12 @@ export function resolveProductPageContent(product, { shelfMatch = false, lineKey
     lineDefaults?.eyebrow || product?.badgeText || product?.category || PRODUCT_SCREEN.categoryFallback
   );
 
-  const usageRituals = pickArray(product?.usageRituals, lineDefaults?.usageRituals || []);
-  const processSteps = pickArray(product?.processSteps, lineDefaults?.processSteps || []);
-  const processTitle = pickString(product?.processTitle, lineDefaults?.processTitle || ui.processEyebrow);
-  const highlightQuote = pickString(product?.highlightQuote, lineDefaults?.highlightQuote || "");
+  const usageRituals = pickArray(product?.usageRituals, []);
+  const processSteps = pickArray(product?.processSteps, []);
+  const processTitle = pickString(product?.processTitle, "");
+  const highlightQuote = pickString(product?.highlightQuote, "");
 
-  const ingredients = lineDefaults?.ingredients || null;
-  const storage = lineDefaults?.storage || null;
-  const shipping = global.shipping;
-  const whyZeevan = global.whyZeevan;
-  const faq = pickArray(lineDefaults?.faq, global.faq);
-
-  const specs = buildSpecs(product, lineDefaults, ui);
+  const specs = buildSpecs(product, lineDefaults);
 
   const hasDbStory =
     product?.storyKick ||
@@ -154,13 +136,7 @@ export function resolveProductPageContent(product, { shelfMatch = false, lineKey
     product?.usageRituals?.length ||
     product?.usps?.length;
 
-  const showStorySection = Boolean(
-    lineDefaults ||
-    shelfMatch ||
-    product?.richProductPage ||
-    hasDbStory ||
-    featureCards.length > 0
-  );
+  const showStorySection = Boolean(hasDbStory);
 
   const showRichExtras = Boolean(
     highlightQuote ||
@@ -189,18 +165,18 @@ export function resolveProductPageContent(product, { shelfMatch = false, lineKey
     processSteps,
     processTitle,
     highlightQuote,
-    ingredients,
-    storage,
-    shipping,
-    whyZeevan,
-    faq,
+    ingredients: null,
+    storage: null,
+    shipping: null,
+    whyZeevan: null,
+    faq: [],
     specs,
     showRichExtras,
     showSpecs: specs.length > 0,
-    showIngredients: Boolean(ingredients?.body),
-    showStorage: Boolean(storage?.body),
-    showShipping: Boolean(shipping?.body),
-    showWhyZeevan: Boolean(whyZeevan?.body),
-    showFaq: faq.length > 0,
+    showIngredients: false,
+    showStorage: false,
+    showShipping: false,
+    showWhyZeevan: false,
+    showFaq: false,
   };
 }

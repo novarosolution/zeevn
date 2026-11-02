@@ -12,8 +12,8 @@ import {
 
 /** PDP section labels & shared UI copy. */
 export const PRODUCT_PAGE_UI = {
-  specsEyebrow: "Details",
-  specsTitle: "Product information",
+  specsEyebrow: "Specs",
+  specsTitle: "Specifications",
   ingredientsEyebrow: "Ingredients",
   ingredientsTitle: "What's inside",
   storageEyebrow: "Care",
@@ -84,6 +84,14 @@ const SHARED_FAQ = [
 export const PRODUCT_LINE_PAGE_CONTENT = {
   ghee: {
     ...GHEE_PRODUCT_CONTENT,
+    specs: [
+      { key: "method", label: "Method", value: "Bilona · wood-fire clarified" },
+      { key: "milk", label: "Milk", value: "A2 desi cow · Kankrej" },
+      { key: "ingredients", label: "Ingredients", value: "100% cow ghee" },
+      { key: "shelf", label: "Shelf life", value: "12 months" },
+      { key: "storage", label: "Storage", value: "Cool, dry place" },
+      { key: "origin", label: "Origin", value: "Banaskantha, Gujarat" },
+    ],
     ingredients: {
       title: "Single ingredient purity",
       body: "100% A2 desi cow ghee — churned using the traditional Bilona method from curd (not cream). No additives, no blending, no vegetable fats.",
@@ -186,6 +194,13 @@ export const PRODUCT_LINE_PAGE_CONTENT = {
     ],
     reviewsKick: "Customer Reviews",
     reviewsTitle: "What cooks are saying",
+    specs: [
+      { key: "method", label: "Method", value: "Cold pressed · unrefined" },
+      { key: "ingredients", label: "Ingredients", value: "100% single-source oil" },
+      { key: "shelf", label: "Shelf life", value: "9–12 months" },
+      { key: "storage", label: "Storage", value: "Cool, dark, cap sealed" },
+      { key: "origin", label: "Origin", value: "Gujarat, India" },
+    ],
   },
   masala: {
     eyebrow: "Small-batch spices",
@@ -242,6 +257,13 @@ export const PRODUCT_LINE_PAGE_CONTENT = {
     ],
     reviewsKick: "Customer Reviews",
     reviewsTitle: "Home cooks trust us",
+    specs: [
+      { key: "grind", label: "Grind", value: "Small batch · roasted whole spices" },
+      { key: "ingredients", label: "Ingredients", value: "Whole spices · no fillers" },
+      { key: "shelf", label: "Shelf life", value: "6 months after opening" },
+      { key: "storage", label: "Storage", value: "Airtight, away from moisture" },
+      { key: "origin", label: "Origin", value: "Gujarat, India" },
+    ],
   },
   honey: {
     eyebrow: "Raw Haldar honey",
@@ -316,6 +338,13 @@ export const PRODUCT_LINE_PAGE_CONTENT = {
     ],
     reviewsKick: "Customer Reviews",
     reviewsTitle: "Families love Haldar",
+    specs: [
+      { key: "type", label: "Type", value: "Raw · unfiltered" },
+      { key: "ingredients", label: "Ingredients", value: "Raw honey, turmeric" },
+      { key: "shelf", label: "Shelf life", value: "18 months" },
+      { key: "storage", label: "Storage", value: "Room temperature" },
+      { key: "origin", label: "Origin", value: "Gujarat, India" },
+    ],
   },
 };
 

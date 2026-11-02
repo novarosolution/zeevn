@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  Image as RNImage,
   Platform,
   Pressable,
   StyleSheet,
@@ -55,8 +54,6 @@ import {
   ProductUsageGrid,
   ProductWhyZeevan,
 } from "../product/ProductPageExtras";
-import WebProductAtelierBand from "../product/WebProductAtelierBand";
-import { PRODUCT_ATELIER_SECTION } from "../../content/productAtelierContent";
 import { fonts, icon as sz, layout, radius, spacing, typography } from "../../theme/tokens";
 import { platformShadow } from "../../theme/shadowPlatform";
 
@@ -304,12 +301,7 @@ export default function WebProductView({
 
   const lifestyleImage = useMemo(() => {
     const raw = String(product?.lifestyleImage || "").trim();
-    if (raw) return getProductSectionImageUri(raw);
-    try {
-      return RNImage.resolveAssetSource(PRODUCT_ATELIER_SECTION.lifestyle)?.uri || "";
-    } catch {
-      return "";
-    }
+    return raw ? getProductSectionImageUri(raw) : "";
   }, [product?.lifestyleImage]);
   const heroPreviewUri = useMemo(
     () => getProductThumbImageUri(selectedImage || product?.image),
@@ -658,10 +650,6 @@ export default function WebProductView({
       </View>
       </SectionReveal>
 
-      <View style={styles.sectionBlock}>
-        <WebProductAtelierBand />
-      </View>
-
       {showSpecs ? (
         <SectionReveal immediate delay={240} preset="fade-up" style={styles.sectionBlock}>
           <View style={[styles.secBlock, isDark && styles.secBlockDark]}>
@@ -711,7 +699,7 @@ export default function WebProductView({
         </SectionReveal>
       ) : null}
 
-      {showRichExtras || highlightQuote || processSteps.length || usageRituals.length || lifestyleImage ? (
+      {showRichExtras ? (
         <SectionReveal immediate delay={320} preset="fade-up" style={styles.sectionBlock}>
           <View style={styles.richExtras}>
             <ProductPullQuoteBlock quote={highlightQuote || product?.highlightQuote} isDark={isDark} />

@@ -6,7 +6,7 @@
  */
 const { expo } = require("./app.json");
 
-/** Live API — Vercel /aws proxies EC2. */
+/** Live API — Vercel /aws proxies Render. */
 const PRODUCTION_API_URL = "https://www.zeevan.shop/aws";
 const PRODUCTION_SITE_URL = "https://www.zeevan.shop";
 

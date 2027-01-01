@@ -4,7 +4,7 @@ import { Platform } from "react-native";
 /** Local dev API — backend `npm run dev` on port 5001. */
 export const ZEEVAN_API_LOCAL_URL = "http://127.0.0.1:5001";
 
-/** Live shop API — Vercel /aws proxies EC2. Phone cannot use 127.0.0.1. */
+/** Live shop API — Vercel /aws proxies Render. Phone cannot use 127.0.0.1. */
 export const ZEEVAN_API_LIVE_URL = "https://www.zeevan.shop/aws";
 
 /**
@@ -128,7 +128,7 @@ function getWebRuntimeApiBaseUrl() {
   const origin = String(window.location.origin || "").replace(/\/+$/, "");
   if (!origin) return null;
 
-  // Vercel (zeevan.shop) proxies the EC2 API under `/aws`.
+  // Vercel (zeevan.shop) proxies the Render API under `/aws`.
   if (/(^|\.)zeevan\.(shop|app)$/i.test(host) || host.endsWith(".vercel.app")) {
     return `${origin}/aws`;
   }

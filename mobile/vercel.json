@@ -1,31 +1,31 @@
 {
-  "buildCommand": "EXPO_PUBLIC_API_URL=https://www.zeevan.shop/aws EXPO_PUBLIC_SITE_URL=https://zeevan.shop EXPO_PUBLIC_API_URL_FALLBACK=https://zeevn-i760.onrender.com npm run export:web",
+  "buildCommand": "EXPO_PUBLIC_API_URL=https://www.zeevan.shop/aws EXPO_PUBLIC_SITE_URL=https://zeevan.shop EXPO_PUBLIC_API_URL_FALLBACK=https://zeevn.onrender.com npm run export:web",
   "outputDirectory": "dist",
   "installCommand": "npm ci --include=dev",
   "rewrites": [
     {
       "source": "/aws/socket.io",
-      "destination": "http://54.173.67.136:5001/socket.io/"
+      "destination": "https://zeevn.onrender.com/socket.io/"
     },
     {
       "source": "/aws/socket.io/",
-      "destination": "http://54.173.67.136:5001/socket.io/"
+      "destination": "https://zeevn.onrender.com/socket.io/"
     },
     {
       "source": "/aws/socket.io/:path*",
-      "destination": "http://54.173.67.136:5001/socket.io/:path*"
+      "destination": "https://zeevn.onrender.com/socket.io/:path*"
     },
     {
       "source": "/aws",
-      "destination": "http://54.173.67.136:5001/"
+      "destination": "https://zeevn.onrender.com/"
     },
     {
       "source": "/aws/",
-      "destination": "http://54.173.67.136:5001/"
+      "destination": "https://zeevn.onrender.com/"
     },
     {
       "source": "/aws/:path*",
-      "destination": "http://54.173.67.136:5001/:path*"
+      "destination": "https://zeevn.onrender.com/:path*"
     },
     {
       "source": "/youpi-admin",

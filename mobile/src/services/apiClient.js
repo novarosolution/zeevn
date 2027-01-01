@@ -248,13 +248,13 @@ export async function fetchApiHealth() {
   };
 }
 
-/** Lightweight connectivity probe — GET / on server root (no auth). */
+/** Check that the shop database and real-time service are ready. */
 export async function checkApiHealth() {
   const attempts = 3;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
       const timeoutMs = attempt === 0 ? 10_000 : HEALTH_PROBE_TIMEOUT_MS;
-      const response = await fetchBalanced("/", { method: "GET" }, { timeoutMs });
+      const response = await fetchBalanced("/health", { method: "GET" }, { timeoutMs });
       const data = await readJson(response);
       if (response.ok && data?.ok) return true;
     } catch {

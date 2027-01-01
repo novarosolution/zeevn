@@ -1,13 +1,8 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getApiBaseUrl } from "./apiBase";
 
-const PREFERRED_URL_KEY = "@zeevan_api_preferred_url";
 const REQUEST_TIMEOUT_MS = 12_000;
-/** Render free tier cold starts can exceed 6s — allow longer health probes. */
-const HEALTH_TIMEOUT_MS = 25_000;
-
-let preferredUrl = null;
-let preferredLoaded = false;
+// A sleeping Render instance can take over 50 seconds to respond.
+const HEALTH_TIMEOUT_MS = 75_000;
 
 function uniqueUrls(urls) {
   const seen = new Set();
@@ -33,43 +28,14 @@ function isLanUrl(url) {
   }
 }
 
-/** Candidate API origins — live/configured first; stale LAN preferred URLs are ignored. */
+/** Only use origins from the running build, never an old deployment saved on the device. */
 export function getApiEndpointCandidates() {
   const configured = getApiBaseUrl();
   // A locally configured API must not retry a cart or account request on the live shop.
   if (isLanUrl(configured)) return [configured];
   const envFallback = String(process.env.EXPO_PUBLIC_API_URL_FALLBACK || "").trim();
-  const preferred = preferredUrl && !isLanUrl(preferredUrl) ? preferredUrl : null;
-  return uniqueUrls([configured, preferred, envFallback]);
-}
-
-async function ensurePreferredLoaded() {
-  if (preferredLoaded) return;
-  preferredLoaded = true;
-  try {
-    const saved = await AsyncStorage.getItem(PREFERRED_URL_KEY);
-    if (saved) preferredUrl = saved.replace(/\/+$/, "");
-  } catch {
-    // ignore
-  }
-}
-
-export async function getBalancedApiBaseUrl() {
-  await ensurePreferredLoaded();
-  const candidates = getApiEndpointCandidates();
-  return candidates[0] || getApiBaseUrl();
-}
-
-export async function markApiEndpointHealthy(url) {
-  const normalized = String(url || "").trim().replace(/\/+$/, "");
-  if (!normalized) return;
-  preferredUrl = normalized;
-  preferredLoaded = true;
-  try {
-    await AsyncStorage.setItem(PREFERRED_URL_KEY, normalized);
-  } catch {
-    // ignore
-  }
+  const fallback = /^https:\/\//i.test(envFallback) && !isLanUrl(envFallback) ? envFallback : null;
+  return uniqueUrls([configured, fallback]);
 }
 
 async function fetchWithTimeout(url, options = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
@@ -89,15 +55,13 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = REQUEST_TIMEOUT_M
   }
 }
 
-/**
- * Race API origins — first healthy response wins (load balancing / failover).
- * First healthy response wins (load balancing / failover).
- */
-export async function fetchBalanced(path, options = {}, { timeoutMs = REQUEST_TIMEOUT_MS, accept5xx = false } = {}) {
-  await ensurePreferredLoaded();
-  const candidates = getApiEndpointCandidates();
+/** Fail over reads only. A timeout cannot tell us whether a payment or order was already saved. */
+export async function fetchBalanced(path, options = {}, { timeoutMs, accept5xx = false } = {}) {
   const relativePath = String(path || "");
   const isAbsolute = /^https?:\/\//i.test(relativePath);
+  const readOnly = /^(GET|HEAD)$/i.test(options.method || "GET");
+  const origins = getApiEndpointCandidates();
+  const candidates = readOnly && !isAbsolute ? origins : origins.slice(0, 1);
 
   let lastError = null;
   for (const base of candidates) {
@@ -107,9 +71,10 @@ export async function fetchBalanced(path, options = {}, { timeoutMs = REQUEST_TI
         ? `${base.replace(/\/api\/?$/i, "")}/`
         : `${base}${relativePath}`;
     try {
-      const response = await fetchWithTimeout(url, options, timeoutMs);
+      const coldRead = readOnly && !isLanUrl(base) &&
+        (base === "https://zeevn.onrender.com" || (candidates.length === 1 && base.endsWith("/aws")));
+      const response = await fetchWithTimeout(url, options, timeoutMs ?? (coldRead ? HEALTH_TIMEOUT_MS : REQUEST_TIMEOUT_MS));
       if (response.ok || response.status < 500 || (accept5xx && response.status === 503)) {
-        await markApiEndpointHealthy(base);
         return response;
       }
       lastError = new Error(`Request failed (${response.status}).`);
@@ -121,13 +86,12 @@ export async function fetchBalanced(path, options = {}, { timeoutMs = REQUEST_TI
   throw lastError || new Error("All API endpoints are unreachable.");
 }
 
-/** Parallel health probe — used on boot to pick the fastest API host. */
+/** Warm the shop API before the first catalog request. */
 export async function warmApiEndpoints() {
-  await ensurePreferredLoaded();
   const candidates = getApiEndpointCandidates();
   const probes = candidates.map(async (base) => {
     try {
-      const response = await fetchWithTimeout(`${base.replace(/\/api\/?$/i, "")}/`, { method: "GET" }, HEALTH_TIMEOUT_MS);
+      const response = await fetchWithTimeout(`${base.replace(/\/api\/?$/i, "")}/health`, { method: "GET" }, HEALTH_TIMEOUT_MS);
       const data = await response.json().catch(() => ({}));
       if (response.ok && data?.ok) {
         return base;
@@ -138,7 +102,5 @@ export async function warmApiEndpoints() {
     return null;
   });
   const results = await Promise.all(probes);
-  const winner = results.find(Boolean);
-  if (winner) await markApiEndpointHealthy(winner);
-  return winner;
+  return results.find(Boolean);
 }

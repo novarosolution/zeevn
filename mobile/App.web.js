@@ -1,3 +1,4 @@
+import { WEB_PATHS } from "./src/navigation/webPaths";
 import React, { useEffect } from "react";
 import { View } from "react-native";
 import { StatusBar } from "expo-status-bar";
@@ -17,7 +18,6 @@ import { initWebFonts } from "./src/theme/webFonts";
 import { updateWebRouteSeo } from "./src/utils/webSeo";
 import DeferredHeavyProviders from "./src/bootstrap/DeferredHeavyProviders";
 import { deferAfterFirstPaint } from "./src/utils/deferAfterFirstPaint";
-import { setLcpShellVisible } from "./src/utils/lcpShell";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -26,75 +26,7 @@ const safeAreaRootStyle = { flex: 1, width: "100%" };
 const linking = {
   prefixes: [ExpoLinking.createURL("/")],
   config: {
-    screens: {
-      Home: "",
-      Shop: "shop",
-      About: "about",
-      Privacy: "privacy",
-      Terms: "terms",
-      Product: "product/:productId",
-      Cart: "cart",
-      Checkout: "checkout",
-      YoupiCheckout: "pay",
-      RedeemRewards: "rewards",
-      Login: "login",
-      Register: "register",
-      Profile: "profile",
-      EditProfile: "profile/edit",
-      MyOrders: "orders",
-      OrderConfirmed: "order-confirmed",
-      Notifications: "notifications",
-      Settings: "settings",
-      ManageAddress: "address",
-      PickLocation: "address/map",
-      Support: "support",
-      DeliveryDashboard: "delivery/dashboard",
-      AdminDashboard: "admin",
-      AdminShopDesk: "admin/desk",
-      AdminOrders: "admin/orders",
-      AdminCounter: "admin/counter",
-      AdminOrderDetail: "admin/orders/:orderId",
-      AdminReturns: "admin/returns",
-      AdminReturnDetail: "admin/returns/:returnId",
-      AdminDispatch: "admin/dispatch",
-      AdminRiders: "admin/riders",
-      AdminRiderMap: "admin/rider-map",
-      AdminCash: "admin/cash",
-      AdminRiderMessages: "admin/rider-messages",
-      AdminRiderPerformance: "admin/rider-performance",
-      AdminDelivery: "admin/delivery",
-      AdminProducts: "admin/products",
-      AdminPrices: "admin/prices",
-      AdminCategories: "admin/categories",
-      AdminAddProduct: "admin/products/new",
-      AdminInventory: "admin/inventory",
-      AdminStockIn: "admin/stock-in",
-      AdminTransfers: "admin/transfers",
-      AdminStockOut: "admin/stock-out",
-      AdminSuppliers: "admin/suppliers",
-      AdminCycleCount: "admin/cycle-count",
-      AdminOffline: "admin/offline",
-      AdminStoreSelling: "admin/store-selling",
-      AdminReorders: "admin/reorders",
-      AdminClosing: "admin/closing",
-      AdminStockReport: "admin/stock-report",
-      AdminStockHistory: "admin/stock-history",
-      AdminAnalytics: "admin/analytics",
-      AdminHomeView: "admin/store",
-      AdminHomeSections: "admin/home-sections",
-      AdminCoupons: "admin/coupons",
-      AdminRewards: "admin/rewards",
-      AdminFaqs: "admin/faqs",
-      AdminNotifications: "admin/notify",
-      AdminCustomers: "admin/customers",
-      AdminDeletions: "admin/deletions",
-      AdminUsers: "admin/users",
-      AdminSupport: "admin/support",
-      AdminHealth: "admin/health",
-      AdminLogs: "admin/logs",
-      AdminHelp: "admin/help",
-      AdminSettings: "admin/settings",
-    },
+    screens: WEB_PATHS,
   },
 };
 
@@ -103,7 +35,6 @@ function WebBodySync() {
   useEffect(() => {
     if (typeof document === "undefined") return undefined;
     const apply = () => {
-      injectWebDocumentMeta();
       applyWebPremiumChrome(isDark, colors.background);
     };
     return deferAfterFirstPaint(apply, { timeoutMs: 1200 });
@@ -123,8 +54,10 @@ function WebRouteSeoSync({ navReady }) {
     const sync = () => {
       if (!navigationRef.isReady?.()) return;
       const route = navigationRef.getCurrentRoute();
-      const productName = route?.params?.productId ? undefined : route?.params?.name;
-      updateWebRouteSeo(route?.name || "Home", { productName });
+      updateWebRouteSeo(route?.name || "Home", {
+        productId: route?.params?.productId,
+        productName: route?.params?.name,
+      });
     };
 
     sync();
@@ -137,6 +70,23 @@ function WebRouteSeoSync({ navReady }) {
   return null;
 }
 
+// The HTML splash paints before Metro starts. It never waits on catalog or auth requests.
+function dismissWebStartup() {
+  if (typeof document === "undefined") return;
+  const splash = document.getElementById("zv-start");
+  if (!splash || splash.hasAttribute("data-ready")) return;
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    splash.remove();
+    return;
+  }
+  // Allow the sprout to open on a cached reload without delaying interaction.
+  const delay = Math.max(0, 520 - performance.now());
+  splash.style.transitionDelay = `${delay}ms`;
+  splash.inert = true;
+  splash.setAttribute("data-ready", "");
+  window.setTimeout(() => splash.remove(), delay + 320);
+}
+
 function AppNavigationShell() {
   const [navReady, setNavReady] = React.useState(false);
 
@@ -146,9 +96,11 @@ function AppNavigationShell() {
       <WebRouteSeoSync navReady={navReady} />
       <ThemedStatusBar />
       <NavigationContainer
+        documentTitle={{ enabled: false }}
         ref={navigationRef}
         linking={linking}
         onReady={() => {
+          dismissWebStartup();
           setNavReady(true);
           flushPendingNavigationActions();
         }}
@@ -165,13 +117,6 @@ export default function App() {
     injectWebDocumentMeta();
     SplashScreen.hideAsync().catch(() => {});
     initWebFonts();
-    const dismissShell = () => setLcpShellVisible(false);
-    const cancelDeferred = deferAfterFirstPaint(dismissShell, { timeoutMs: 2500 });
-    const fallback = setTimeout(dismissShell, 8000);
-    return () => {
-      cancelDeferred();
-      clearTimeout(fallback);
-    };
   }, []);
 
   return (

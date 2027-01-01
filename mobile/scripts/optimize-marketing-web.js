@@ -194,7 +194,7 @@ async function main() {
       "[optimize:web] assets/marketing/ not found — skipping legacy kankreg marketing pipeline."
     );
     console.warn(
-      "[optimize:web] Zeevan uses bundled PNG heroes in assets/; no pre-export optimization needed."
+      "[optimize:web] Slider and category WebPs are handled by optimize-zeevan-heroes.js."
     );
     return;
   }

@@ -7,7 +7,7 @@ import { getGsap } from "../../utils/loadGsap";
 import useReducedMotion from "../../hooks/useReducedMotion";
 import PremiumButton from "../ui/PremiumButton";
 import PremiumStickyBar from "../ui/PremiumStickyBar";
-import { formatINR } from "../../utils/currency";
+import { formatINR, formatINRWhole } from "../../utils/currency";
 import { customerFloatingNavOffset } from "../../theme/screenLayout";
 import { useKankregLayout } from "../../theme/kankregBreakpoints";
 import { useTheme } from "../../context/ThemeContext";
@@ -22,8 +22,10 @@ import NativeStickyBuyBar from "../native/NativeStickyBuyBar";
 export default function KankregBuyBar({
   visible,
   productName,
+  pack,
   price,
   quantity = 0,
+  inCartLabel = "Buy now",
   onAddToCart,
   onRemoveFromCart,
   onBuyNow,
@@ -93,12 +95,18 @@ export default function KankregBuyBar({
           },
         ]}
       >
-        <Text style={[styles.mbarPrice, { color: isDark ? KANKREG_PALETTE.paper : KANKREG_PALETTE.ink }]}>
-          {formatINR(lineTotal)}
-        </Text>
+        <View style={{ maxWidth: "40%" }}>
+          <Text style={[styles.mbarPrice, { color: isDark ? KANKREG_PALETTE.paper : KANKREG_PALETTE.ink }]}>
+            {Number.isInteger(lineTotal) ? formatINRWhole(lineTotal) : formatINR(lineTotal)}
+          </Text>
+          {pack ? <Text numberOfLines={1} style={{ fontFamily: fonts.medium, fontSize: 13, color: isDark ? "#ddd4bf" : "#596352" }}>
+            {quantity > 1 ? quantity + " × " : ""}{pack}
+          </Text> : null}
+        </View>
         <Pressable style={styles.mbarBtn} onPress={quantity > 0 ? onBuyNow : onAddToCart} accessibilityRole="button">
-          <LinearGradient colors={["#C9971F", "#A0741A"]} style={styles.mbarBtnGrad}>
-            <Text style={styles.mbarBtnText}>{quantity > 0 ? "Buy Now" : PRODUCT_SCREEN.addToCart}</Text>
+          <LinearGradient colors={["#204d35", "#163d29"]} style={styles.mbarBtnGrad}>
+            <Ionicons name="bag-outline" size={18} color="#fff9ec" />
+            <Text style={styles.mbarBtnText}>{quantity > 0 ? inCartLabel : PRODUCT_SCREEN.addToCart}</Text>
           </LinearGradient>
         </Pressable>
       </View>
@@ -183,10 +191,12 @@ const styles = StyleSheet.create({
   },
   mbarBtn: {
     flex: 1,
-    borderRadius: 13,
+    borderRadius: 28,
     overflow: "hidden",
   },
   mbarBtnGrad: {
+    flexDirection: "row",
+    gap: 9,
     paddingVertical: 14,
     alignItems: "center",
     justifyContent: "center",

@@ -1,8 +1,9 @@
+import { pageLabel } from "../navigation/webPaths";
 import { Platform } from "react-native";
 import Constants from "expo-constants";
 import { APP_DISPLAY_NAME, APP_TAGLINE } from "../constants/brand";
 
-const DEFAULT_SITE_URL = "https://www.zeevan.app";
+const DEFAULT_SITE_URL = "https://zeevan.shop";
 const DEFAULT_DESCRIPTION =
   "Zeevan — premium A2 bilona ghee, cold-pressed oils, masala & Haldar honey. Shop artisan pantry staples with live delivery tracking across India.";
 
@@ -129,7 +130,7 @@ function resolveAssetHref(mod) {
 function injectWebIcons() {
   let href = "";
   try {
-    href = resolveAssetHref(require("../../assets/app-icon-dark.png"));
+    href = resolveAssetHref(require("../../assets/favicon.png"));
   } catch {
     href = "";
   }
@@ -195,14 +196,19 @@ export function injectWebSeoBootstrap() {
   });
 }
 
-export function updateWebRouteSeo(routeName, { productName } = {}) {
+export function updateWebRouteSeo(routeName, { productId, productName } = {}) {
   if (Platform.OS !== "web" || typeof document === "undefined") return;
 
   const siteUrl = getWebSiteUrl();
-  const base = ROUTE_SEO[routeName] || ROUTE_SEO.Home;
+  const base = ROUTE_SEO[routeName] || {
+    title: pageLabel(routeName) + " — " + APP_DISPLAY_NAME,
+    description: DEFAULT_DESCRIPTION,
+    noindex: true,
+  };
   let title = base.title;
   let description = base.description;
-  let path = base.path;
+  const path = routeName === "Product" && productId
+    ? `/product/${encodeURIComponent(productId)}` : base.path;
 
   if (routeName === "Product" && productName) {
     title = `${productName} — ${APP_DISPLAY_NAME}`;
@@ -213,10 +219,15 @@ export function updateWebRouteSeo(routeName, { productName } = {}) {
   upsertMeta("name", "description", description);
   upsertMeta("property", "og:title", title);
   upsertMeta("property", "og:description", description);
-  upsertMeta("property", "og:url", `${siteUrl}${path}`);
+  if (path) {
+    upsertMeta("property", "og:url", `${siteUrl}${path}`);
+    upsertLink("canonical", `${siteUrl}${path}`);
+  } else {
+    document.querySelector('link[rel="canonical"]')?.remove();
+    document.querySelector('meta[property="og:url"]')?.remove();
+  }
   upsertMeta("name", "twitter:title", title);
   upsertMeta("name", "twitter:description", description);
-  upsertLink("canonical", `${siteUrl}${path}`);
 
   const robots = base.noindex ? "noindex, nofollow" : "index, follow, max-image-preview:large";
   upsertMeta("name", "robots", robots);

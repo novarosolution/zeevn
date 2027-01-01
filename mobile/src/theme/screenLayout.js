@@ -344,7 +344,7 @@ export function getAuthScrollContent(pageGutter = spacing.md + 2) {
         maxWidth: layout.maxContentWidth + 72,
         alignSelf: "center",
         paddingHorizontal: pageGutter,
-        paddingTop: spacing.lg,
+        paddingTop: WEB_CHROME_TOP + spacing.lg,
         paddingBottom: spacing.xxl + 8,
         flexGrow: 1,
         minHeight: `calc(100dvh - ${WEB_CHROME_TOP}px)`,

@@ -38,6 +38,7 @@ export default function AuthSplitLayout({ artTitle, artSubtitle, mode = "login",
         <View style={styles.artInner}>
           <AuthHeroPanel
             mode={mode}
+            showLogo={false}
             artTitle={artTitle}
             artSubtitle={artSubtitle}
             compact={isXs}

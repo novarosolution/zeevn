@@ -1,6 +1,10 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import WebRouteFrame, { SkipNavigation } from "../components/WebRouteFrame";
+import WebAccountGate from "../components/WebAccountGate";
+import ScreenErrorBoundary from "../components/ui/ScreenErrorBoundary";
+import { pageLabel } from "./webPaths";
 import AuthGateShell from "../components/AuthGateShell";
 import KankregSiteHeader from "../components/kankreg/KankregSiteHeader";
 import PageTransition from "../components/motion/PageTransition";
@@ -15,7 +19,11 @@ function withPageTransition(Component) {
   return function PageTransitionedScreen(props) {
     return (
       <PageTransition>
-        <Component {...props} />
+        <WebRouteFrame route={props.route}>
+          <ScreenErrorBoundary screenName={pageLabel(props.route.name)}>
+            <Component {...props} />
+          </ScreenErrorBoundary>
+        </WebRouteFrame>
       </PageTransition>
     );
   };
@@ -23,12 +31,16 @@ function withPageTransition(Component) {
 
 function withAuthGuard(Component) {
   return withPageTransition(function AuthGuardedScreen(props) {
-    const { isAuthenticated, isAuthLoading } = useAuth();
+    const { isAuthenticated, isAuthLoading, user } = useAuth();
     if (isAuthLoading) {
       return <AuthGateShell navigation={props.navigation} />;
     }
     if (!isAuthenticated) {
-      return <AuthGateShell signedOut navigation={props.navigation} />;
+      return <WebAccountGate {...props} />;
+    }
+    if ((props.route.name.startsWith("Admin") && !user?.isAdmin) ||
+        (props.route.name === "DeliveryDashboard" && !user?.isDeliveryPartner)) {
+      return <WebAccountGate {...props} denied />;
     }
     return <Component {...props} />;
   });
@@ -113,6 +125,7 @@ export default function AppNavigator({ navigationRef, navReady = false }) {
 
   return (
     <View style={styles.navRoot}>
+      <SkipNavigation />
       <KankregSiteHeader navigationRef={navigationRef} navReady={navReady} />
       <View style={styles.stackFill}>
         <DeliveryLocationProvider>

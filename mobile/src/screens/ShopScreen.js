@@ -1,99 +1,54 @@
+import StorePagePanel from "../components/kankreg/StorePagePanel.web";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFocusEffect } from "@react-navigation/native";
-import { Platform, RefreshControl, StyleSheet, View } from "react-native";
+import { RefreshControl } from "react-native";
 import CustomerScreenShell from "../components/CustomerScreenShell";
 import BottomNavBar from "../components/BottomNavBar";
-import { HomeCatalogGridCard } from "../components/home/HomeCatalogProductViews";
-import { KankregGrainOverlay, KankregPageWrap } from "../components/kankreg/KankregPageChrome";
-import KankregCustomerPageHeader from "../components/kankreg/KankregCustomerPageHeader";
-import { SHOP_SCREEN_UI, shopRatingChipLabels, shopRatingLabelFromValue } from "../content/shopPageContent";
+import ShopProductGrid from "../components/shop/ShopProductGrid.web";
+import { getWebHeaderHeight } from "../theme/web";
+import { SHOP_SCREEN_UI, SHOP_PRICE_PRESETS, shopRatingLabelFromValue } from "../content/shopPageContent";
 import KankregScrollPage from "../components/kankreg/KankregScrollPage";
+import PremiumErrorBanner from "../components/ui/PremiumErrorBanner";
 import PremiumEmptyState from "../components/ui/PremiumEmptyState";
-import { useCart } from "../context/CartContext";
 import { useTheme } from "../context/ThemeContext";
-import { getProducts, invalidateProductsCache } from "../services/productService";
-import { KANKREG_PAGE_SECTION_GAP } from "../theme/kankregScreenStyles";
+import { getProducts } from "../services/productService";
 import { useKankregLayout } from "../theme/kankregBreakpoints";
-import { getShopTheme } from "../theme/shopTheme";
-import { getProductCardFlags } from "../utils/productAvailability";
-import KankregFilterChips from "../components/kankreg/KankregFilterChips";
-import KankregAnimatedSection from "../components/kankreg/KankregAnimatedSection";
-import CatalogGridReveal from "../components/kankreg/CatalogGridReveal";
+import { getShopCatalogProducts } from "../utils/productAvailability";
 import { ShopCatalogSkeleton } from "../components/loading";
 import SectionReveal from "../components/motion/SectionReveal";
-import { customerPanel } from "../theme/screenLayout";
-import { fonts, spacing, typography } from "../theme/tokens";
-import { productToCartLine } from "../utils/productCart";
-import { StoreShop } from "../components/store/entry";
-import { FIGMA } from "../theme/figmaApp";
 import {
-  applyShopFilters,
-  countShopFilterBadge,
+  getShopPackResults,
+  getProductRating,
   formatPriceRangeLabel,
   getCatalogPriceBounds,
   getProductCategoryLabels,
-  hasActiveShopFilters,
 } from "../utils/shopFilters";
-import ShopPriceFilter from "../components/shop/ShopPriceFilter";
-import ShopFilterSection from "../components/shop/ShopFilterSection";
-import ShopCatalogHero from "../components/shop/ShopCatalogHero";
-import ShopCategoryRail from "../components/shop/ShopCategoryRail";
-import ShopSortBar from "../components/shop/ShopSortBar";
-import ShopFeaturesStrip from "../components/shop/ShopFeaturesStrip";
-import ShopDeliveryNote from "../components/shop/ShopDeliveryNote";
-import ShopAtelierLineRail from "../components/shop/ShopAtelierLineRail";
-import { buildShopCatalogSummary, buildShopCategoryRail } from "../utils/shopCatalogHelpers";
-import {
-  ShopCollectionPills,
-  ShopCatalogSearch,
-  ShopCompactToolbar,
-  ShopFilterCheck,
-  ShopFilterSidebarHeader,
-  ShopMobileFilterCard,
-  ShopTrustStrip,
-  shopFilterSidebarStyle,
-} from "../components/shop/ShopPageChrome";
-import { KANKREG_CHROME } from "../theme/kankregWeb";
-import { SectionHeader } from "../components/home/editorial";
+import WebShopToolbar from "../components/shop/WebShopToolbar";
 
-const RATING_OPTIONS = shopRatingChipLabels();
 const SHOP_PILLS = SHOP_SCREEN_UI.collectionPills;
-const SORT_OPTIONS = SHOP_SCREEN_UI.sortOptions;
-const SHOP_LAYOUT = SHOP_SCREEN_UI.layout || {};
+const PRICE_OPTIONS = [
+  ...SHOP_PRICE_PRESETS.slice(0, 1),
+  { id: "under-250", label: "Under ₹250", min: 0, max: 249 },
+  { id: "250-499", label: "₹250 – 499", min: 250, max: 499 },
+  { id: "500-999", label: "₹500 – 999", min: 500, max: 999 },
+  ...SHOP_PRICE_PRESETS.slice(1),
+];
 
-function buildActiveFilterChips({ pill, categories, minRating, minPrice, maxPrice, sortKey, searchQuery }) {
-  const chips = [];
-  const trimmed = String(searchQuery || "").trim();
-  if (trimmed) chips.push({ key: "search", label: `"${trimmed}"` });
-  if (pill !== "All") chips.push({ key: "pill", label: pill });
-  categories.forEach((cat) => chips.push({ key: `cat:${cat}`, label: cat }));
-  const ratingLabel = shopRatingLabelFromValue(minRating);
-  if (minRating >= 3) chips.push({ key: "rating", label: ratingLabel });
+function buildActiveFilterChips({ categories, minRating, minPrice, maxPrice }) {
+  const chips = categories.map((cat) => ({ key: "cat:" + cat, label: cat }));
+  if (minRating >= 3) chips.push({ key: "rating", label: shopRatingLabelFromValue(minRating) });
   if (minPrice != null || maxPrice != null) {
-    chips.push({ key: "price", label: formatPriceRangeLabel(minPrice, maxPrice) });
-  }
-  if (sortKey !== "featured") {
-    const sortLabel = SORT_OPTIONS.find((o) => o.key === sortKey)?.label || sortKey;
-    chips.push({ key: "sort", label: sortLabel });
+    const preset = PRICE_OPTIONS.find((opt) => opt.min === minPrice && opt.max === maxPrice);
+    chips.push({ key: "price", label: preset?.label || formatPriceRangeLabel(minPrice, maxPrice) });
   }
   return chips;
 }
 
 export default function ShopScreen({ navigation, route }) {
-  const { colors: c, shadowPremium, isDark } = useTheme();
-  const shopTheme = useMemo(() => getShopTheme(isDark), [isDark]);
-  const filterPanelStyle = useMemo(
-    () => ({
-      ...customerPanel(c, shadowPremium, isDark),
-      ...(Platform.OS === "web" && shopTheme.panelGradient
-        ? { backgroundImage: shopTheme.panelGradient }
-        : null),
-      ...(Platform.OS === "web" ? { boxShadow: shopTheme.panelShadow } : null),
-    }),
-    [c, shadowPremium, isDark, shopTheme]
-  );
-  const { addToCart, removeFromCart, getItemQuantity } = useCart();
+  const { colors: c, isDark } = useTheme();
   const [products, setProducts] = useState([]);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const requestId = useRef(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [categories, setCategories] = useState(() => {
@@ -103,81 +58,92 @@ export default function ShopScreen({ navigation, route }) {
   const [minRating, setMinRating] = useState(0);
   const [minPrice, setMinPrice] = useState(null);
   const [maxPrice, setMaxPrice] = useState(null);
-  const [pill, setPill] = useState("All");
+  const [pill, setPill] = useState(() =>
+    SHOP_PILLS.includes(route.params?.pill) ? route.params.pill : "All"
+  );
   const [sortKey, setSortKey] = useState("featured");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState(() => String(route.params?.q || "").trim());
   const searchInputRef = useRef(null);
+  const localRouteUpdate = useRef(null);
 
-  const { showShopSidebar, isXs, isMobileWeb, catalogCardCompact } = useKankregLayout();
-  const showSidebar = showShopSidebar;
-  const compactShop = isXs || isMobileWeb || Platform.OS !== "web";
+  const { width } = useKankregLayout();
 
   const load = useCallback(async (pull = false) => {
-    if (pull) setRefreshing(true);
-    else setLoading(true);
+    const request = ++requestId.current;
+    if (pull) {
+      setRefreshing(true);
+    }
+    setLoadFailed(false);
     try {
-      const list = await getProducts();
-      setProducts(Array.isArray(list) ? list : []);
+      const list = await getProducts({ force: pull });
+      if (request === requestId.current) setProducts(getShopCatalogProducts(list));
     } catch {
-      setProducts([]);
+      if (request === requestId.current) setLoadFailed(true);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (request === requestId.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
   useFocusEffect(
     useCallback(() => {
-      let cancelled = false;
-      invalidateProductsCache();
-      getProducts()
-        .then((list) => {
-          if (!cancelled) setProducts(Array.isArray(list) ? list : []);
-        })
-        .catch(() => {});
-      return () => {
-        cancelled = true;
-      };
-    }, [])
+      load();
+      return () => { requestId.current += 1; };
+    }, [load])
   );
 
+  // A menu destination replaces the whole selection, including locally typed filters.
+  // The header's focus request and its acknowledgement must leave that selection intact.
   useEffect(() => {
-    if (route.params?.category) {
-      setCategories([String(route.params.category)]);
+    const params = route.params || {};
+    const local = localRouteUpdate.current;
+    localRouteUpdate.current = null;
+    if (local && Object.keys(local).every((key) => local[key] === params[key])) return;
+    if (Object.hasOwn(params, "focusSearch")) return;
+    setPill(SHOP_PILLS.includes(params.pill) ? params.pill : "All");
+    setCategories(params.category ? [String(params.category)] : []);
+    setSearchQuery(String(params.q || "").trim());
+    setMinRating(0);
+    setMinPrice(null);
+    setMaxPrice(null);
+    setSortKey("featured");
+    setFiltersOpen(false);
+    const toolbar = searchInputRef.current?.closest?.(".zshop");
+    if (toolbar && toolbar.getBoundingClientRect().top < 0) {
+      toolbar.scrollIntoView({ block: "start", behavior: "instant" });
     }
-  }, [route.params?.category]);
-
-  useEffect(() => {
-    const pillParam = route.params?.pill;
-    if (pillParam && SHOP_PILLS.includes(pillParam)) {
-      setPill(pillParam);
-    }
-  }, [route.params?.pill]);
-
-  useEffect(() => {
-    if (route.params?.q != null) {
-      setSearchQuery(String(route.params.q || "").trim());
-    }
-  }, [route.params?.q]);
+  }, [route.params]);
 
   useEffect(() => {
     if (!route.params?.focusSearch) return undefined;
     const timer = setTimeout(() => {
       searchInputRef.current?.focus?.();
+      searchInputRef.current?.scrollIntoView?.({ block: "center" });
       navigation.setParams({ focusSearch: undefined });
     }, 150);
     return () => clearTimeout(timer);
   }, [route.params?.focusSearch, navigation]);
 
+  // Keep shareable category/search links current without resetting local sorting or price filters.
+  const reflectSelection = (nextPill, nextCategories, query) => {
+    const params = {
+      pill: nextPill === "All" ? undefined : nextPill,
+      category: nextCategories.length === 1 ? nextCategories[0] : undefined,
+      q: query.trim() || undefined,
+    };
+    if (Object.keys(params).every((key) => route.params?.[key] === params[key])) return;
+    localRouteUpdate.current = params;
+    navigation.setParams(params);
+  };
+
   const toggleCategory = (label) => {
-    setCategories((prev) =>
-      prev.includes(label) ? prev.filter((cat) => cat !== label) : [...prev, label]
-    );
+    const next = categories.includes(label) ? categories.filter((cat) => cat !== label) : [...categories, label];
+    setPill("All");
+    setCategories(next);
+    reflectSelection("All", next, searchQuery);
   };
 
   const clearAllFilters = () => {
@@ -188,6 +154,7 @@ export default function ShopScreen({ navigation, route }) {
     setMaxPrice(null);
     setSortKey("featured");
     setSearchQuery("");
+    reflectSelection("All", [], "");
   };
 
   const handlePriceChange = ({ min, max }) => {
@@ -197,39 +164,23 @@ export default function ShopScreen({ navigation, route }) {
 
   const handlePillSelect = (next) => {
     setPill(next);
-    if (next === "All") {
-      setCategories([]);
-    }
-  };
-
-  const handleRatingChip = (label) => {
-    const opt = SHOP_SCREEN_UI.ratingOptions.find((o) => o.label === label);
-    const value = opt?.min ?? 0;
-    setMinRating((prev) => (prev === value && value > 0 ? 0 : value));
-  };
-
-  const toggleRating = (value) => {
-    setMinRating((prev) => (prev === value ? 0 : value));
+    setCategories([]);
+    reflectSelection(next, [], searchQuery);
   };
 
   const handleRemoveFilterChip = (key) => {
-    if (key === "pill") setPill("All");
-    else if (key.startsWith("cat:")) toggleCategory(key.slice(4));
+    if (key.startsWith("cat:")) toggleCategory(key.slice(4));
     else if (key === "rating") setMinRating(0);
     else if (key === "price") {
       setMinPrice(null);
       setMaxPrice(null);
-    } else if (key === "sort") setSortKey("featured");
-    else if (key === "search") setSearchQuery("");
+    }
   };
 
   const categoryOptions = useMemo(() => {
     const labels = products.flatMap((p) => getProductCategoryLabels(p));
     return [...new Set(labels)].sort((a, b) => a.localeCompare(b));
   }, [products]);
-
-  const catalogSummary = useMemo(() => buildShopCatalogSummary(products), [products]);
-  const categoryRail = useMemo(() => buildShopCategoryRail(products), [products]);
 
   const priceBounds = useMemo(() => getCatalogPriceBounds(products), [products]);
 
@@ -239,431 +190,105 @@ export default function ShopScreen({ navigation, route }) {
   );
 
   const filtered = useMemo(
-    () => applyShopFilters(products, filterState),
+    () => getShopPackResults(products, filterState),
     [products, filterState]
   );
 
-  const hasActiveFilters = hasActiveShopFilters(filterState);
-  const filterBadgeCount = countShopFilterBadge(filterState);
+  const hasRatings = products.some((product) => getProductRating(product) > 0);
   const activeFilterChips = useMemo(() => buildActiveFilterChips(filterState), [filterState]);
-  const mobileTitle = isXs ? SHOP_SCREEN_UI.pageTitle : SHOP_SCREEN_UI.pageTitleWide;
-  const headerSubtitle =
-    SHOP_LAYOUT.showPageSubtitle && SHOP_SCREEN_UI.pageSubtitle ? SHOP_SCREEN_UI.pageSubtitle : undefined;
-  const showTrustStrip =
-    SHOP_LAYOUT.showTrustStrip === true &&
-    (Boolean(SHOP_SCREEN_UI.trustLine) || (SHOP_SCREEN_UI.trustBadges?.length || 0) > 0);
-  const showCatalogHero = SHOP_LAYOUT.showCatalogHero === true;
-  const showCategoryRail = SHOP_LAYOUT.showCategoryRail === true && categoryRail.length > 0;
-  const showLineQuickPick = SHOP_LAYOUT.showLineQuickPick === true;
-  const hideToolbarPills =
-    SHOP_LAYOUT.hideToolbarPillsWhenQuickPick !== false && showLineQuickPick;
-  const showPageHeader = SHOP_LAYOUT.showPageHeader !== false;
-  const showFeaturesStrip = SHOP_LAYOUT.showFeaturesStrip === true && (SHOP_SCREEN_UI.features?.length || 0) > 0;
-  const showDeliveryNote = SHOP_LAYOUT.showDeliveryNote === true && Boolean(SHOP_SCREEN_UI.deliveryNote);
-  const premiumLean = SHOP_LAYOUT.premiumLean === true;
-
-  const showToolbarSort = SHOP_LAYOUT.showToolbarSort !== false;
-
-  const renderFilterSections = (variant = "chips", { skipCollection = false } = {}) => (
-    <>
-      {!skipCollection ? (
-        <ShopFilterSection title={SHOP_SCREEN_UI.filterCollection} icon="collection">
-          {variant === "chips" ? (
-            <KankregFilterChips
-              options={SHOP_PILLS}
-              selected={pill}
-              multi={false}
-              onToggle={handlePillSelect}
-              compact
-            />
-          ) : (
-            <ShopCollectionPills selected={pill} onSelect={handlePillSelect} compact scroll />
-          )}
-        </ShopFilterSection>
-      ) : null}
-
-      <ShopFilterSection title={SHOP_SCREEN_UI.filterCategory} icon="category">
-        {variant === "chips" ? (
-          <KankregFilterChips
-            options={categoryOptions}
-            selected={categories}
-            multi
-            onToggle={toggleCategory}
-            compact
-          />
-        ) : (
-          categoryOptions.map((label) => (
-            <ShopFilterCheck
-              key={label}
-              label={label}
-              on={categories.includes(label)}
-              onPress={() => toggleCategory(label)}
-            />
-          ))
-        )}
-      </ShopFilterSection>
-
-      <ShopFilterSection title={SHOP_SCREEN_UI.filterPrice} icon="price">
-        <ShopPriceFilter
-          minPrice={minPrice}
-          maxPrice={maxPrice}
-          onChange={handlePriceChange}
-          bounds={priceBounds}
-          variant={variant === "chips" ? "chips" : "sidebar"}
-        />
-      </ShopFilterSection>
-
-      <ShopFilterSection title={SHOP_SCREEN_UI.filterRating} icon="rating">
-        {variant === "chips" ? (
-          <KankregFilterChips
-            options={RATING_OPTIONS}
-            selected={shopRatingLabelFromValue(minRating)}
-            multi={false}
-            onToggle={handleRatingChip}
-            compact
-          />
-        ) : (
-          SHOP_SCREEN_UI.ratingOptions.map((opt) => (
-            <ShopFilterCheck
-              key={opt.label}
-              label={opt.label}
-              on={minRating === opt.min || (opt.min === 0 && minRating === 0)}
-              onPress={() => toggleRating(opt.min)}
-            />
-          ))
-        )}
-      </ShopFilterSection>
-
-      <ShopFilterSection title={SHOP_SCREEN_UI.filterSort} icon="sort" last>
-        <ShopSortBar value={sortKey} onChange={setSortKey} compact={variant === "chips"} vertical={variant !== "chips"} />
-      </ShopFilterSection>
-    </>
-  );
-
-  if (Platform.OS !== "web") {
-    return (
-      <StoreShop
-        navigation={navigation}
-        route={route}
-        products={products}
-        filtered={filtered}
-        loading={loading}
-        refreshing={refreshing}
-        onRefresh={() => load(true)}
-        filters={filterState}
-        categoryOptions={categoryOptions}
-        hasActiveFilters={hasActiveFilters}
-        filterBadgeCount={filterBadgeCount}
-        onLineFiltersChange={({ pill: nextPill, categories: nextCategories }) => {
-          setPill(nextPill);
-          setCategories(nextCategories);
-        }}
-        onSortChange={setSortKey}
-        onToggleCategory={toggleCategory}
-        onPriceChange={handlePriceChange}
-        onRatingChange={setMinRating}
-        onSearchChange={setSearchQuery}
-        onClearAll={clearAllFilters}
-      />
-    );
-  }
-
-  const mobileWebFilters =
-    !showSidebar && filtersOpen ? (
-      <ShopMobileFilterCard
-        onClear={clearAllFilters}
-        hasFilters={hasActiveFilters}
-        filterCount={filterBadgeCount}
-        compact
-      >
-        {renderFilterSections("chips", { skipCollection: true })}
-      </ShopMobileFilterCard>
-    ) : null;
-
-  const sidebarFilters = showSidebar ? (
-    <View style={[styles.filtersInner, filterPanelStyle]}>
-      <ShopFilterSidebarHeader
-        onReset={clearAllFilters}
-        hasFilters={hasActiveFilters}
-        filterCount={filterBadgeCount}
-      />
-      {renderFilterSections("sidebar")}
-    </View>
-  ) : null;
 
   return (
     <CustomerScreenShell style={{ flex: 1 }}>
-      <KankregGrainOverlay />
       <KankregScrollPage
         scrollVariant="page"
+        contentContainerStyle={{ paddingTop: getWebHeaderHeight(width) + 1, paddingHorizontal: 0, gap: 0 }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={c.primary} />
         }
       >
-        <KankregPageWrap gap={KANKREG_PAGE_SECTION_GAP}>
-          <KankregAnimatedSection index={0} immediate>
-            {showPageHeader ? (
-              <KankregCustomerPageHeader
-                eyebrow={SHOP_SCREEN_UI.pageEyebrow}
-                title={mobileTitle}
-                subtitle={headerSubtitle}
-                navigation={navigation}
-                showBack={false}
-                figmaOnWeb={compactShop}
-              />
-            ) : (
-              <SectionHeader
-                eyebrow={SHOP_SCREEN_UI.pageEyebrow || "Shop"}
-                title={mobileTitle}
-                kicker={SHOP_SCREEN_UI.pageSubtitle || undefined}
-              />
+        <div className="zmarket" data-dark={isDark}>
+          <WebShopToolbar
+            demo={products.some((item) => item.isLocalDemo)} count={filtered.length} loading={loading} inputRef={searchInputRef}
+            search={searchQuery} pill={pill} onChoose={handlePillSelect}
+            onSearch={(value) => {
+              setSearchQuery(value);
+              reflectSelection(pill, categories, value);
+            }}
+            sort={sortKey} onSort={setSortKey} expanded={filtersOpen}
+            onToggle={() => setFiltersOpen((open) => !open)} filters={activeFilterChips}
+            onRemove={handleRemoveFilterChip} onClear={clearAllFilters}
+          >
+            {filtersOpen && (
+              <div className="zshop-filter">
+                {categoryOptions.length > 1 && (
+                  <fieldset>
+                    <legend>Categories</legend>
+                    {categoryOptions.map((label) => (
+                      <button type="button" key={label} aria-pressed={categories.includes(label)}
+                        onClick={() => toggleCategory(label)}>{label}</button>
+                    ))}
+                  </fieldset>
+                )}
+                <fieldset>
+                  <legend>Price per pack</legend>
+                  {PRICE_OPTIONS.filter(({ min, max }) => (min == null || min <= priceBounds.max)
+                    && (max == null || max >= priceBounds.min)).map((option) => (
+                    <button type="button" key={option.id} aria-pressed={minPrice === option.min && maxPrice === option.max}
+                      onClick={() => handlePriceChange(option)}>{option.label}</button>
+                  ))}
+                </fieldset>
+                {(hasRatings || minRating > 0) && (
+                  <fieldset>
+                    <legend>Customer rating</legend>
+                    {SHOP_SCREEN_UI.ratingOptions.map(({ min, label }) => (
+                      <button type="button" key={label} aria-pressed={minRating === min}
+                        onClick={() => setMinRating(min)}>{label}</button>
+                    ))}
+                  </fieldset>
+                )}
+                <button type="button" className="zshop-done" onClick={() => setFiltersOpen(false)}>
+                  {filtered.length ? "Show " + filtered.length + (filtered.length === 1 ? " product" : " products") : "Close filters"}
+                </button>
+              </div>
             )}
-            {showTrustStrip ? <ShopTrustStrip compact /> : null}
-            {!compactShop && showCatalogHero ? (
-              <>
-                <ShopCatalogHero summary={catalogSummary} />
-                {showFeaturesStrip ? <ShopFeaturesStrip /> : null}
-                {showDeliveryNote ? <ShopDeliveryNote /> : null}
-              </>
+          </WebShopToolbar>
+          <div className="zshop-width">
+            {loadFailed ? (
+              <PremiumErrorBanner
+                message={products.length ? "Couldn’t refresh products. Showing the last available list." : "Couldn’t load products. Check your connection and try again."}
+                actionLabel="Retry"
+                onActionPress={() => load(true)}
+              />
             ) : null}
-          </KankregAnimatedSection>
-
-          <View style={[styles.shopGrid, !showSidebar && styles.shopGridStack]}>
-            {showSidebar ? (
-              <KankregAnimatedSection index={1} style={shopFilterSidebarStyle()}>
-                {sidebarFilters}
-              </KankregAnimatedSection>
-            ) : null}
-
-            <View style={styles.mainCol}>
-              <KankregAnimatedSection index={compactShop ? 1 : 1}>
-                <View
-                  style={[
-                    styles.shopTopBand,
-                    styles.shopTopBandAtelier,
-                    {
-                      backgroundColor: KANKREG_CHROME.cream,
-                      borderColor: shopTheme.border,
-                    },
-                  ]}
-                >
-                  <ShopCatalogSearch
-                    value={searchQuery}
-                    onChangeText={setSearchQuery}
-                    inputRef={searchInputRef}
-                    placeholder={SHOP_SCREEN_UI.searchPlaceholder}
-                    onClear={() => setSearchQuery("")}
-                    premium={premiumLean}
-                  />
-                  {showLineQuickPick ? (
-                    <View style={styles.shopCollectionRow}>
-                      <ShopAtelierLineRail selectedPill={pill} onSelectPill={handlePillSelect} />
-                    </View>
-                  ) : null}
-                </View>
-              </KankregAnimatedSection>
-              {showCategoryRail ? (
-                <KankregAnimatedSection index={compactShop ? 2 : 1}>
-                  <ShopCategoryRail
-                    categories={categoryRail}
-                    selected={categories}
-                    onToggle={toggleCategory}
-                    compact={compactShop}
-                  />
-                </KankregAnimatedSection>
-              ) : null}
-              {!showSidebar ? (
-                <KankregAnimatedSection index={3}>
-                  <ShopCompactToolbar
-                    filtered={filtered.length}
-                    total={products.length}
-                    pill={pill}
-                    onPill={handlePillSelect}
-                    sortKey={sortKey}
-                    onSortChange={setSortKey}
-                    filtersOpen={filtersOpen}
-                    onToggleFilters={() => setFiltersOpen((open) => !open)}
-                    filterBadgeCount={filterBadgeCount}
-                    activeChips={activeFilterChips}
-                    onRemoveChip={handleRemoveFilterChip}
-                    onClearAll={clearAllFilters}
-                    useSortBar={showToolbarSort}
-                    hideCollectionPills={hideToolbarPills}
-                    compactActions={compactShop}
-                    lean={premiumLean}
-                  />
-                  {mobileWebFilters}
-                </KankregAnimatedSection>
-              ) : (
-                <KankregAnimatedSection index={3} immediate>
-                  <ShopCompactToolbar
-                    variant="sidebar"
-                    filtered={filtered.length}
-                    total={products.length}
-                    pill={pill}
-                    onPill={handlePillSelect}
-                    sortKey={sortKey}
-                    onSortChange={setSortKey}
-                    activeChips={activeFilterChips}
-                    onRemoveChip={handleRemoveFilterChip}
-                    onClearAll={clearAllFilters}
-                    useSortBar={false}
-                    hideCollectionPills
-                    lean={premiumLean}
-                  />
-                </KankregAnimatedSection>
-              )}
-
-              {loading ? (
-                <ShopCatalogSkeleton count={8} />
-              ) : filtered.length === 0 ? (
-                <SectionReveal index={3} preset="fade-in" immediate>
-                  <PremiumEmptyState
-                    compact
-                    iconName="search-outline"
-                    title={SHOP_SCREEN_UI.emptyMatchesTitle}
-                    description={SHOP_SCREEN_UI.emptyMatchesDescription}
-                    ctaLabel={SHOP_SCREEN_UI.viewAllCta}
-                    onCtaPress={clearAllFilters}
-                  />
-                </SectionReveal>
-              ) : (
-                <CatalogGridReveal immediateFirst={12}>
-                  {filtered.map((item, idx) => {
-                    const flags = getProductCardFlags(item, SHOP_SCREEN_UI.card.comingSoonNoteFallback);
-                    return (
-                    <HomeCatalogGridCard
-                      key={item.id}
-                      idx={idx}
-                      item={item}
-                      variant="editorial"
-                      compact={catalogCardCompact}
-                      navigation={navigation}
-                      quantity={getItemQuantity(item.id)}
-                      styles={gridStyles}
-                      isOutOfStock={flags.isOutOfStock}
-                      isAvailableAtCounter={flags.isAvailableAtCounter}
-                      isComingSoon={flags.isComingSoon}
-                      comingSoonNote={flags.comingSoonNote}
-                      onAddToCart={() => addToCart(productToCartLine(item))}
-                      onRemoveFromCart={() => removeFromCart(item.id)}
-                    />
-                  );})}
-                </CatalogGridReveal>
-              )}
-            </View>
-          </View>
-        </KankregPageWrap>
+            {loading || (refreshing && !products.length) ? (
+              <ShopCatalogSkeleton count={8} />
+            ) : !products.length ? (
+              loadFailed ? null : (
+                <StorePagePanel kind="shop" navigation={navigation} heading="h2"
+                  icon="leaf-outline" label="Zeevan pantry"
+                  title="No products available yet"
+                  description="We’ll show the latest products here as soon as they’re available."
+                  actions={[{ text: "Refresh shop", onPress: () => load(true) }, { name: "About", text: "Our story" }]}
+                />
+              )
+            ) : filtered.length === 0 ? (
+              <SectionReveal index={3} preset="fade-in" immediate>
+                <PremiumEmptyState
+                  compact
+                  iconName="search-outline"
+                  title={SHOP_SCREEN_UI.emptyMatchesTitle}
+                  description="Try a different search or clear your filters."
+                  ctaLabel={SHOP_SCREEN_UI.viewAllCta}
+                  onCtaPress={clearAllFilters}
+                />
+              </SectionReveal>
+            ) : (
+              <ShopProductGrid results={filtered} navigation={navigation} sortKey={sortKey} />
+            )}
+          </div>
+        </div>
       </KankregScrollPage>
       <BottomNavBar />
     </CustomerScreenShell>
   );
 }
-
-const gridStyles = StyleSheet.create({
-  productGridWrap: {},
-  productGridCell: {},
-  productListRow: {},
-});
-
-const styles = StyleSheet.create({
-  shopGrid: {
-    flexDirection: "row",
-    gap: 32,
-    alignItems: "flex-start",
-  },
-  shopGridStack: { flexDirection: "column", gap: 0 },
-  nativeToolbar: {
-    gap: spacing.xs,
-  },
-  nativeHeroWrap: {
-    paddingHorizontal: FIGMA.gutter,
-    marginBottom: spacing.xs,
-  },
-  nativePillsWrap: {
-    paddingHorizontal: FIGMA.gutter,
-  },
-  nativeLinePick: {
-    paddingHorizontal: FIGMA.gutter,
-  },
-  nativeTrustWrap: {
-    paddingHorizontal: FIGMA.gutter,
-    marginBottom: spacing.xs,
-  },
-  nativeCategoryRail: {
-    paddingHorizontal: FIGMA.gutter,
-  },
-  nativeSortWrap: {
-    paddingHorizontal: FIGMA.gutter,
-  },
-  nativeFiltersCard: {
-    marginHorizontal: FIGMA.gutter,
-    marginBottom: spacing.xs,
-    padding: spacing.sm + 4,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderTopWidth: 2,
-  },
-  nativeActiveFilters: {
-    marginHorizontal: FIGMA.gutter,
-    marginBottom: 0,
-  },
-  nativeClearLink: {
-    alignSelf: "flex-start",
-    marginTop: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  nativeClearText: {
-    fontFamily: fonts.semibold,
-    fontSize: typography.caption,
-  },
-  filtersInner: {
-    width: "100%",
-    padding: spacing.md,
-    gap: spacing.xs,
-  },
-  mainCol: { flex: 1, minWidth: 0, width: "100%", overflow: "hidden" },
-  shopTopBand: {
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: spacing.sm + 4,
-    marginBottom: spacing.sm,
-    gap: spacing.xs,
-    ...Platform.select({
-      web: {
-        boxShadow: "0 16px 40px -28px rgba(36, 68, 36, 0.22)",
-      },
-      default: {},
-    }),
-  },
-  shopTopBandAtelier: {
-    borderRadius: 0,
-    borderWidth: 0,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 0,
-    paddingTop: spacing.xs,
-    paddingBottom: spacing.md,
-    marginBottom: spacing.md,
-    ...Platform.select({
-      web: {
-        boxShadow: "none",
-      },
-      default: {},
-    }),
-  },
-  shopTopBandLean: {
-    borderRadius: 18,
-    padding: spacing.md,
-    gap: spacing.sm,
-    marginBottom: spacing.xs,
-    ...Platform.select({
-      web: {
-        boxShadow: "0 18px 48px -30px rgba(36, 68, 36, 0.2), inset 0 1px 0 rgba(255,255,255,0.65)",
-      },
-      default: {},
-    }),
-  },
-  shopCollectionRow: {
-    paddingTop: 2,
-  },
-});

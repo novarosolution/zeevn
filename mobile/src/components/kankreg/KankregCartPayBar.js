@@ -49,6 +49,8 @@ export default function KankregCartPayBar({
   compact = true,
   style,
   itemCount = 0,
+  deliveryLabel,
+  estimated = false,
 }) {
   const { isDark } = useTheme();
   const insets = useSafeAreaInsets();
@@ -63,8 +65,8 @@ export default function KankregCartPayBar({
   const shortCta = String(ctaLabel || CART_UI.payCta)
     .replace(/\s*[·•].*$/, "")
     .trim() || CART_UI.payCta;
-  /** App copy already ends in an arrow ("Checkout →") and the button draws its own icon — drop the duplicate in the app. */
-  const ctaText = Platform.OS === "web" ? shortCta : shortCta.replace(/\s*[→›»]+\s*$/, "") || shortCta;
+  // The action has its own arrow icon.
+  const ctaText = shortCta.replace(/\s*[→›»]+\s*$/, "") || shortCta;
 
   const metaBits = [];
   if (itemCount > 0) {
@@ -74,7 +76,7 @@ export default function KankregCartPayBar({
         : CART_UI.itemCountPlural.replace("{count}", String(itemCount))
     );
   }
-  metaBits.push(CART_UI.shippingFree);
+  if (deliveryLabel) metaBits.push(deliveryLabel);
   if (discount > 0) {
     metaBits.push(`−${formatINR(discount)}`);
   }
@@ -121,7 +123,7 @@ export default function KankregCartPayBar({
 
       <View style={styles.row}>
         <View style={styles.totalCol}>
-          <Text style={[styles.totalLabel, isDark && styles.totalLabelDark]}>{CART_UI.totalLabel}</Text>
+          <Text style={[styles.totalLabel, isDark && styles.totalLabelDark]}>{estimated ? "Estimated total" : CART_UI.totalLabel}</Text>
           <Text style={[styles.totalValue, isDark && styles.totalValueDark]} numberOfLines={1}>
             {formatINR(total)}
           </Text>
@@ -201,7 +203,7 @@ const styles = StyleSheet.create({
   },
   totalLabel: {
     fontFamily: fonts.bold,
-    fontSize: 9,
+    fontSize: 11,
     letterSpacing: 1.1,
     textTransform: "uppercase",
     color: KANKREG_PALETTE.inkFaint,

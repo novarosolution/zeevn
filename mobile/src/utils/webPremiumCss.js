@@ -82,15 +82,10 @@ export function ensureWebPremiumCss() {
 .zv-link-arrow { transition: transform 0.35s ${WP.ease}; }
 .zv-link:hover .zv-link-arrow { transform: translateX(4px); }
 
-@keyframes zv-hero-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-.zv-hero-fill { transform-origin: left center; animation: zv-hero-fill 6.5s linear forwards; }
-.zv-hero-fill[data-paused="1"] { animation-play-state: paused; }
-
 @media (prefers-reduced-motion: reduce) {
   .zv-btn, .zv-btn::after, .zv-glass, .zv-tile, .zv-tile-img, .zv-tile-arrow, .zv-link, .zv-link-arrow { transition: none !important; }
   .zv-btn:hover, .zv-glass:hover, .zv-tile:hover { transform: none; }
   .zv-tile:hover .zv-tile-img { transform: none; }
-  .zv-hero-fill { animation: none; transform: scaleX(1); }
 }
 `
   );

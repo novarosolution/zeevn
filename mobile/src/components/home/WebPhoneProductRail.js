@@ -1,17 +1,18 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import Animated, { FadeInRight } from "react-native-reanimated";
+import CatalogGridReveal from "../kankreg/CatalogGridReveal";
 import { HomeCatalogGridCard } from "./HomeCatalogProductViews";
 import { SHOP_SCREEN_UI } from "../../content/appContent";
 import { ZEEVAN_PRODUCT_LINES, matchProductLine } from "../../content/zeevanCatalogContent";
 import { getProductCardFlags } from "../../utils/productAvailability";
+import { useTheme } from "../../context/ThemeContext";
 import { useKankregLayout } from "../../theme/kankregBreakpoints";
 import { KANKREG_PALETTE, ZEEVAN_GREEN } from "../../theme/kankregWeb";
 import { FONT_HEADING } from "../../theme/typographyRoles";
 import { fonts, spacing } from "../../theme/tokens";
 import SectionReveal from "../motion/SectionReveal";
-import useReducedMotion from "../../hooks/useReducedMotion";
+import { webHomeGutter } from "../../theme/webPremium";
 
 const homeGridStyles = StyleSheet.create({
   productGridWrap: {},
@@ -63,10 +64,7 @@ function LineTabs({ active, onChange, counts }) {
   );
 }
 
-/**
- * Phone-web horizontal product rail — Anveshan-style: optional line tabs,
- * 2-up cards, progress track with prev / next arrows.
- */
+/** Show a small featured range together. Longer ranges can be swiped. */
 export default function WebPhoneProductRail({
   title,
   kicker,
@@ -82,11 +80,9 @@ export default function WebPhoneProductRail({
   lineTabs = false,
   centerTitle = false,
 }) {
-  const { pageGutterClamp, width } = useKankregLayout();
-  const reduceMotion = useReducedMotion();
-  const scrollRef = useRef(null);
-  const offsetRef = useRef(0);
-  const [progress, setProgress] = useState(0);
+  const { width } = useKankregLayout();
+  const pageGutterClamp = webHomeGutter(width);
+  const { isDark, colors } = useTheme();
   const [tab, setTab] = useState("all");
 
   /** Two full cards + a peek of the third, like the reference grid. */
@@ -112,26 +108,28 @@ export default function WebPhoneProductRail({
 
   if (!products.length) return null;
 
-  const step = resolvedCardWidth + RAIL_GAP;
-
-  const onScroll = (e) => {
-    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
-    offsetRef.current = contentOffset.x;
-    const max = Math.max(1, contentSize.width - layoutMeasurement.width);
-    setProgress(Math.min(1, Math.max(0, contentOffset.x / max)));
-  };
-
-  const nudge = (dir) => {
-    const next = Math.max(0, offsetRef.current + dir * step * 2);
-    scrollRef.current?.scrollTo({ x: next, animated: true });
-  };
-
-  const changeTab = (key) => {
-    setTab(key);
-    offsetRef.current = 0;
-    setProgress(0);
-    scrollRef.current?.scrollTo({ x: 0, animated: false });
-  };
+  const grid = !cardWidth && list.length <= 4;
+  const cards = list.map((item, idx) => {
+    const flags = getProductCardFlags(item, SHOP_SCREEN_UI.card.comingSoonNoteFallback);
+    return (
+      <HomeCatalogGridCard
+        key={item.id}
+        idx={idx}
+        item={item}
+        variant="editorial"
+        compact
+        navigation={navigation}
+        quantity={getItemQuantity(item.id)}
+        styles={homeGridStyles}
+        isOutOfStock={flags.isOutOfStock}
+        isAvailableAtCounter={flags.isAvailableAtCounter}
+        isComingSoon={flags.isComingSoon}
+        comingSoonNote={flags.comingSoonNote}
+        onAddToCart={() => onAdd(item)}
+        onRemoveFromCart={() => onRemove(item.id)}
+      />
+    );
+  });
 
   return (
     <SectionReveal preset="fade-up" style={styles.reveal}>
@@ -144,9 +142,9 @@ export default function WebPhoneProductRail({
           ]}
         >
           <View style={[styles.headCopy, centerTitle && styles.headCopyCenter]}>
-            <Text style={[styles.title, centerTitle && styles.titleCenter]}>{title}</Text>
+            <Text accessibilityRole="header" aria-level={2} style={[styles.title, centerTitle && styles.titleCenter, isDark && { color: colors.textPrimary }]}>{title}</Text>
             {kicker ? (
-              <Text style={[styles.kicker, centerTitle && styles.kickerCenter]}>{kicker}</Text>
+              <Text style={[styles.kicker, centerTitle && styles.kickerCenter, isDark && { color: colors.textSecondary }]}>{kicker}</Text>
             ) : null}
           </View>
           {typeof onViewAll === "function" && !centerTitle ? (
@@ -161,88 +159,33 @@ export default function WebPhoneProductRail({
           ) : null}
         </View>
 
-        {lineTabs ? <LineTabs active={tab} onChange={changeTab} counts={counts} /> : null}
+        {lineTabs ? <LineTabs active={tab} onChange={setTab} counts={counts} /> : null}
 
-        {list.length ? (
+        {!cards.length ? (
+          <Text style={[styles.empty, { paddingHorizontal: pageGutterClamp }]}>
+            No products in this category yet.
+          </Text>
+        ) : grid ? (
+          <View nativeID="home-catalog" style={{ paddingHorizontal: pageGutterClamp }}>
+            <CatalogGridReveal variant="storefront">{cards}</CatalogGridReveal>
+          </View>
+        ) : (
           <ScrollView
             key={lineTabs ? tab : "rail"}
-            ref={scrollRef}
             horizontal
+            tabIndex={0}
+            accessibilityLabel={title}
             showsHorizontalScrollIndicator={false}
-            onScroll={onScroll}
-            scrollEventThrottle={16}
             decelerationRate="fast"
-            snapToInterval={step}
+            snapToInterval={resolvedCardWidth + RAIL_GAP}
             snapToAlignment="start"
             contentContainerStyle={[styles.rail, { paddingHorizontal: pageGutterClamp }]}
           >
-            {list.map((item, idx) => {
-              const flags = getProductCardFlags(item, SHOP_SCREEN_UI.card.comingSoonNoteFallback);
-              const card = (
-                <View style={[styles.card, { width: resolvedCardWidth }]}>
-                  <HomeCatalogGridCard
-                    idx={idx}
-                    item={item}
-                    variant="editorial"
-                    compact
-                    navigation={navigation}
-                    quantity={getItemQuantity(item.id)}
-                    styles={homeGridStyles}
-                    isOutOfStock={flags.isOutOfStock}
-                    isComingSoon={flags.isComingSoon}
-                    comingSoonNote={flags.comingSoonNote}
-                    onAddToCart={() => onAdd(item)}
-                    onRemoveFromCart={() => onRemove(item.id)}
-                  />
-                </View>
-              );
-              if (reduceMotion || idx > 4) {
-                return <React.Fragment key={item.id}>{card}</React.Fragment>;
-              }
-              return (
-                <Animated.View
-                  key={item.id}
-                  entering={FadeInRight.springify().delay(60 + idx * 55).damping(17).mass(0.85)}
-                  style={styles.cardAnim}
-                >
-                  {card}
-                </Animated.View>
-              );
-            })}
+            {cards.map((card) => (
+              <View key={card.key} style={[styles.card, { width: resolvedCardWidth }]}>{card}</View>
+            ))}
           </ScrollView>
-        ) : (
-          <Text style={[styles.empty, { paddingHorizontal: pageGutterClamp }]}>
-            Nothing in this line yet — check back soon.
-          </Text>
         )}
-
-        {list.length > 2 ? (
-          <View style={[styles.footerRow, { paddingHorizontal: pageGutterClamp }]}>
-            <View style={styles.track}>
-              <View style={[styles.fill, { width: `${Math.max(16, progress * 100)}%` }]} />
-            </View>
-            <View style={styles.arrows}>
-              <Pressable
-                onPress={() => nudge(-1)}
-                style={({ pressed }) => [styles.arrow, pressed && styles.arrowPressed]}
-                accessibilityRole="button"
-                accessibilityLabel="Previous products"
-                hitSlop={6}
-              >
-                <Ionicons name="chevron-back" size={16} color={ZEEVAN_GREEN.deep} />
-              </Pressable>
-              <Pressable
-                onPress={() => nudge(1)}
-                style={({ pressed }) => [styles.arrow, pressed && styles.arrowPressed]}
-                accessibilityRole="button"
-                accessibilityLabel="Next products"
-                hitSlop={6}
-              >
-                <Ionicons name="chevron-forward" size={16} color={ZEEVAN_GREEN.deep} />
-              </Pressable>
-            </View>
-          </View>
-        ) : null}
 
         {typeof onViewAll === "function" && centerTitle ? (
           <Pressable
@@ -288,10 +231,11 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: FONT_HEADING,
+    fontWeight: "600",
     fontSize: 26,
     lineHeight: 32,
-    color: KANKREG_PALETTE.ink,
-    letterSpacing: -0.4,
+    color: ZEEVAN_GREEN.deep,
+    letterSpacing: -0.95,
   },
   titleCenter: {
     textAlign: "center",
@@ -366,9 +310,6 @@ const styles = StyleSheet.create({
     paddingBottom: 2,
     alignItems: "stretch",
   },
-  cardAnim: {
-    flexShrink: 0,
-  },
   card: {
     flexShrink: 0,
     flexGrow: 1,
@@ -378,40 +319,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: KANKREG_PALETTE.inkSoft,
     paddingVertical: spacing.md,
-  },
-  footerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    marginTop: 4,
-  },
-  track: {
-    flex: 1,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: "rgba(36,68,36,0.1)",
-    overflow: "hidden",
-  },
-  fill: {
-    height: "100%",
-    borderRadius: 2,
-    backgroundColor: ZEEVAN_GREEN.base,
-  },
-  arrows: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  arrow: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: 1,
-    borderColor: ZEEVAN_GREEN.border,
-    backgroundColor: "#FFFFFF",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  arrowPressed: {
-    backgroundColor: ZEEVAN_GREEN.soft,
   },
 });

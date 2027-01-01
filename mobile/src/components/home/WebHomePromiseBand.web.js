@@ -1,128 +1,62 @@
 import React from "react";
-import { Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { HOME_PROMISE_SECTION } from "../../content/homePromiseContent";
-import { HOME_SCREEN_UI } from "../../content/appContent";
-import { useKankregLayout } from "../../theme/kankregBreakpoints";
-import { WP } from "../../theme/webPremium";
-import { FONT_HEADING } from "../../theme/typographyRoles";
-import { fonts } from "../../theme/tokens";
-import SectionReveal from "../motion/SectionReveal";
-import { WebEyebrow } from "./webPremiumParts";
+import { WEB_FONT_STACK_BODY, WEB_FONT_STACK_DISPLAY } from "../../theme/webTypography";
+import { resolveBundledModuleSrc } from "../../utils/image";
+import { injectWebCssOnce } from "../../utils/injectWebCssOnce";
+import { StoreLink } from "../kankreg/StoreLink";
+import { Sprig } from "./PantryMarks.web";
 
-/** Dark editorial promise band — photo, a short brand line and one gold call to action. */
 export default function WebHomePromiseBand() {
   const navigation = useNavigation();
-  const { isMobileWeb, pageGutterClamp } = useKankregLayout();
-  if (HOME_SCREEN_UI.web?.showPromiseBand === false) return null;
-
   const copy = HOME_PROMISE_SECTION;
-
   return (
-    <SectionReveal preset="fade-up" style={styles.reveal}>
-      <View
-        style={[styles.shell, isMobileWeb && styles.shellMobile]}
-        accessibilityRole="region"
-        accessibilityLabel={copy.title}
-      >
-        <Image source={copy.image} style={styles.bg} resizeMode="cover" accessibilityIgnoresInvertColors />
-        <View style={styles.scrim} pointerEvents="none" />
-        <View style={[styles.inner, { paddingHorizontal: pageGutterClamp }]}>
-          <View style={styles.copy}>
-            <WebEyebrow onDark>{copy.eyebrow}</WebEyebrow>
-            <Text style={[styles.title, isMobileWeb && styles.titleMobile]}>{copy.title}</Text>
-            <Text style={[styles.body, isMobileWeb && styles.bodyMobile]}>{copy.body}</Text>
-            <Pressable
-              onPress={() => navigation.navigate("Shop")}
-              className="zv-btn"
-              style={[styles.cta, isMobileWeb && styles.ctaMobile]}
-              accessibilityRole="button"
-              accessibilityLabel={copy.cta}
-            >
-              <Text style={styles.ctaText}>{copy.cta}</Text>
-              <Ionicons name="arrow-forward" size={16} color={WP.gold.ink} />
-            </Pressable>
-          </View>
-        </View>
-      </View>
-    </SectionReveal>
+    <section className="zv-promise" aria-labelledby="zv-promise-title">
+      <img src={resolveBundledModuleSrc(copy.image)} loading="lazy" decoding="async" alt="" />
+      <div>
+        <span><Sprig />{copy.eyebrow}</span>
+        <h2 id="zv-promise-title">{copy.title}</h2>
+        <p>{copy.body}</p>
+        <StoreLink href="/shop" onNavigate={() => navigation.navigate("Shop")}>
+          {copy.cta}<Ionicons name="arrow-forward" size={18} color="currentColor" />
+        </StoreLink>
+      </div>
+    </section>
   );
 }
 
-const styles = StyleSheet.create({
-  reveal: { width: "100%" },
-  shell: {
-    position: "relative",
-    overflow: "hidden",
-    minHeight: 380,
-    backgroundColor: "#141910",
-    alignSelf: "center",
-    justifyContent: "center",
-    ...Platform.select({
-      web: {
-        width: "100vw",
-        maxWidth: "100vw",
-        marginLeft: "calc(50% - 50vw)",
-        marginRight: "calc(50% - 50vw)",
-      },
-      default: { width: "100%" },
-    }),
-  },
-  shellMobile: { minHeight: 280 },
-  bg: {
-    ...StyleSheet.absoluteFillObject,
-    width: "100%",
-    height: "100%",
-  },
-  scrim: {
-    ...StyleSheet.absoluteFillObject,
-    ...Platform.select({
-      web: {
-        backgroundImage:
-          "linear-gradient(100deg, rgba(10,14,8,0.86) 0%, rgba(10,14,8,0.62) 48%, rgba(10,14,8,0.5) 100%)",
-      },
-      default: { backgroundColor: "rgba(10,14,8,0.7)" },
-    }),
-  },
-  inner: {
-    position: "relative",
-    zIndex: 1,
-    width: "100%",
-    maxWidth: 1280,
-    alignSelf: "center",
-    paddingVertical: 72,
-  },
-  copy: { maxWidth: 640, alignItems: "flex-start", gap: 20 },
-  title: {
-    fontFamily: FONT_HEADING,
-    fontSize: 50,
-    lineHeight: 54,
-    letterSpacing: -1,
-    color: WP.cream,
-  },
-  titleMobile: { fontSize: 30, lineHeight: 34 },
-  body: {
-    fontFamily: fonts.regular,
-    fontSize: 17.5,
-    lineHeight: 28,
-    color: "rgba(250,248,244,0.88)",
-    maxWidth: 520,
-  },
-  bodyMobile: { fontSize: 15, lineHeight: 23 },
-  cta: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginTop: 6,
-    paddingVertical: 15,
-    paddingHorizontal: 28,
-    borderRadius: WP.radius.pill,
-    ...Platform.select({
-      web: { backgroundImage: WP.gradient.gold, boxShadow: WP.shadow.gold },
-      default: { backgroundColor: WP.gold.base },
-    }),
-  },
-  ctaMobile: { paddingVertical: 12, paddingHorizontal: 22 },
-  ctaText: { fontFamily: fonts.bold, fontSize: 14.5, letterSpacing: 0.3, color: WP.gold.ink },
-});
+injectWebCssOnce("zeevan-promise", `
+.zv-promise {
+  display: grid; grid-template-columns: 1fr 1fr;
+  background: #183b2a; color: #fff9eb;
+  border-radius: 22px; overflow: hidden;
+  font: 400 17px/1.55 ${WEB_FONT_STACK_BODY};
+}
+.zv-promise > img { width: 100%; height: 100%; min-height: 0; object-fit: cover; }
+.zv-promise > div { padding: clamp(32px, 4.5vw, 72px); align-self: center; }
+.zv-promise > div > span {
+  display: flex; align-items: center; gap: 10px; color: #f1cd84;
+  text-transform: uppercase; font-size: 12px; letter-spacing: .17em; font-weight: 700;
+}
+.zv-promise .zv-sprig { width: 28px; color: inherit; }
+.zv-promise h2 {
+  font: 600 clamp(32px, 3.5vw, 52px)/1.06 ${WEB_FONT_STACK_DISPLAY};
+  letter-spacing: -.035em; text-wrap: balance; margin: 19px 0;
+}
+.zv-promise p { max-width: 410px; margin: 0; color: #fff9ebdf; }
+.zv-promise a {
+  margin-top: 24px; display: inline-flex; align-items: center; min-height: 46px;
+  text-decoration: none; gap: 14px; background: #fff4de; color: #143927;
+  padding-inline: 24px; font-size: 15px; font-weight: 700; border-radius: 32px;
+}
+.zv-promise a:hover { background: #f4d997; }
+.zv-promise a:focus-visible { outline: 3px solid #f4d997; outline-offset: 4px; }
+@media (max-width: 759px) {
+  .zv-promise { grid-template-columns: 1fr; border-radius: 17px; font-size: 15px; }
+  .zv-promise > img { height: clamp(160px, 50vw, 260px); }
+  .zv-promise > div { padding: 26px 24px 30px; }
+  .zv-promise h2 { margin: 14px 0; font-size: clamp(27px, 7vw, 36px); }
+  .zv-promise a { margin-top: 19px; }
+}
+`);

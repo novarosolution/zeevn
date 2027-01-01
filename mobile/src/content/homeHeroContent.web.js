@@ -1,5 +1,5 @@
 /**
- * Web hero assets — responsive desktop (16:9) + phone (3:4) slider art.
+ * Web hero assets — wide farm scenes and smaller product crops for the stacked phone layout.
  */
 export {
   WEB_HERO_WIDE_RATIO,
@@ -20,27 +20,27 @@ export {
 
 export const HOME_HERO_ASSETS = {
   get webWide() {
-    return require("../../assets/slider-desktop-ghee.jpg");
+    return require("../../assets/farm-desktop-ghee.webp");
   },
   get webTelWide() {
-    return require("../../assets/slider-desktop-tel.jpg");
+    return require("../../assets/farm-desktop-tel.webp");
   },
   get webMasalaWide() {
-    return require("../../assets/slider-desktop-masala.jpg");
+    return require("../../assets/farm-desktop-masala.webp");
   },
   get webHoneyWide() {
-    return require("../../assets/slider-desktop-honey.jpg");
+    return require("../../assets/farm-desktop-honey.webp");
   },
   get packagingMobile() {
-    return require("../../assets/slider-phone-ghee.jpg");
+    return require("../../assets/farm-phone-ghee.webp");
   },
   get telMobile() {
-    return require("../../assets/slider-phone-tel.jpg");
+    return require("../../assets/farm-phone-tel.webp");
   },
   get masalaMobile() {
-    return require("../../assets/slider-phone-masala.jpg");
+    return require("../../assets/farm-phone-masala.webp");
   },
   get honeyMobile() {
-    return require("../../assets/slider-phone-honey.jpg");
+    return require("../../assets/farm-phone-honey.webp");
   },
 };

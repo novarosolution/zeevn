@@ -35,7 +35,9 @@ export default function AuthMobileShell({ children, mode = "login", navigation }
   const photoHeight = width * PHOTO_RATIO;
   // Native: the photo runs under the status bar and carries the brand lockup. Web: the site header already says Zeevan,
   // so the photo starts below it and stays clean.
-  const heroHeight = Math.round(Math.min(400, Math.max(300, windowHeight * 0.36))) + (isWeb ? 0 : insets.top);
+  const heroHeight = isWeb
+    ? Math.round(Math.min(224, Math.max(128, windowHeight * 0.23)))
+    : Math.round(Math.min(400, Math.max(300, windowHeight * 0.36))) + insets.top;
   const lidY = isWeb ? 36 : insets.top + 62;
   // Keep the jar's lid `lidY` below the top edge, without ever leaving a gap above or below the photo.
   const photoTop = Math.min(0, Math.max(heroHeight - photoHeight, lidY - photoHeight * JAR_TOP));

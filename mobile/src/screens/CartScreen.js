@@ -1,17 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFocusEffect } from "@react-navigation/native";
-import {
-  Platform,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View} from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
-import BottomNavBar from "../components/BottomNavBar";
+import { Platform, StyleSheet } from "react-native";
 import CustomerScreenShell from "../components/CustomerScreenShell";
-import KankregUnifiedPageHeader from "../components/kankreg/KankregUnifiedPageHeader";
-import KankregCustomerPageHeader from "../components/kankreg/KankregCustomerPageHeader";
+import { layout } from "../theme/tokens";
+import { isLocalWebPreview } from "../services/productService";
 import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
@@ -24,55 +16,20 @@ import { getCurrentAddressFromGPS, validDeliveryCoord, validMapCoord } from "../
 import { useDeliveryLocation } from "../context/DeliveryLocationContext";
 import { openPickLocation, usePickedPlace } from "../navigation/pickLocationNav";
 import { useTheme } from "../context/ThemeContext";
-import {
-  customerPanel,
-  customerScrollFill,
-} from "../theme/screenLayout";
-import { fonts, layout, radius, semanticRadius, spacing, typography } from "../theme/tokens";
 import { formatINR } from "../utils/currency";
-import { BRAND_LOGO_SIZE } from "../constants/brand";
-import BrandLogo from "../components/BrandLogo";
-import { FONT_HEADING, FONT_BODY_SEMIBOLD, FONT_PRICE } from "../theme/typographyRoles";
-import { ALCHEMY } from "../theme/customerAlchemy";
-import PremiumEmptyState from "../components/ui/PremiumEmptyState";
-import PremiumCard from "../components/ui/PremiumCard";
-import GoldHairline from "../components/ui/GoldHairline";
-import SectionReveal from "../components/motion/SectionReveal";
-import { staggerDelay } from "../theme/motion";
+import { calculateCartBill } from "../utils/cartDelivery";
 import { CART_ADDRESS, CART_UI } from "../content/appContent";
-import { DELIVERY_NOT_POSSIBLE, STORE_RULES } from "../content/storefrontContent";
-import CheckoutPlacingOverlay from "../components/loading/CheckoutPlacingOverlay";
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withSequence,
-  withTiming} from "react-native-reanimated";
-import useReducedMotion from "../hooks/useReducedMotion";
+import { DELIVERY_NOT_POSSIBLE } from "../content/storefrontContent";
 import useStoreInfo, { refreshStoreInfo } from "../hooks/useStoreInfo";
 import { friendlyOrderError, getStoreRules, isStoreRuleError, pickPaymentMethod } from "../utils/storeRules";
-import PaymentMethodSelector from "../components/payments/PaymentMethodSelector";
-import KankregStoreNotice from "../components/kankreg/KankregStoreNotice";
-import { useKankregLayout } from "../theme/kankregBreakpoints";
-import KankregSplitLayout from "../components/kankreg/KankregSplitLayout";
 import KankregScrollPage from "../components/kankreg/KankregScrollPage";
-import { getKankregChromeTop } from "../components/kankreg/KankregSiteHeader";
 import {
   getPublicRazorpayKeyId,
   loadRazorpayWebSdk,
   openRazorpayCheckout,
   openYoupiCheckout,
   verifyOrderPayment} from "../services/paymentService";
-import KankregCartRow from "../components/kankreg/KankregCartRow";
-import KankregCartPayBar from "../components/kankreg/KankregCartPayBar";
-import KankregCartSummaryCard from "../components/kankreg/KankregCartSummaryCard";
-import KankregCheckoutForm from "../components/kankreg/KankregCheckoutForm";
-import KankregCheckoutSectionCard from "../components/kankreg/KankregCheckoutSectionCard";
-import KankregCheckoutSteps from "../components/kankreg/KankregCheckoutSteps";
-import { FIGMA } from "../theme/figmaApp";
-import { cartLineKey } from "../utils/productCart";
-import { SectionHeader } from "../components/home/editorial";
+import KankregCartCouponStrip from "../components/kankreg/KankregCartCouponStrip";
 import { StoreCart } from "../components/store/entry";
 
 /** Same required fields as ManageAddressScreen save. */
@@ -87,26 +44,24 @@ function getProfileAddressCompletion(defaultAddress) {
   return { complete, partial: any && !complete };
 }
 
-export default function CartScreen({ navigation, route }) {
-  const { cartItems, totalAmount, totalItems, addToCart, removeFromCart, removeLineFromCart, clearCart } = useCart();
+export default function CartScreen(props) {
+  if (__DEV__ && Platform.OS === "web" && props.route?.name === "Cart" &&
+      props.route.params?.preview === "checkout" && isLocalWebPreview()) {
+    const Preview = require("../components/checkout/WebCheckoutPreview.web").default;
+    return <Preview navigation={props.navigation} />;
+  }
+  return <CartFlow {...props} />;
+}
+
+function CartFlow({ navigation, route }) {
+  const { cartItems, totalAmount, totalItems, isCartSyncing, addToCart, removeFromCart, removeLineFromCart, clearCart } = useCart();
   const { isAuthenticated, token, user } = useAuth();
   const { applyPlace, snippet: confirmedPlace } = useDeliveryLocation();
   const { showOrderConfirmed } = useOrderCelebration();
   const { toastSuccess } = useToast();
   const isCheckoutFlow = route?.name === "Checkout" || route?.params?.flow === "checkout";
-  const { useSplitLayout, isXs } = useKankregLayout();
-  const kankregWebSplit = useSplitLayout;
-  const isCompact = isXs;
-  const isDesktop = useSplitLayout;
-  const reducedMotion = useReducedMotion();
   const isNativeApp = Platform.OS !== "web";
-  const isCartBagView = !isCheckoutFlow && (isNativeApp || kankregWebSplit);
-  const showCheckoutDetails = isCheckoutFlow || (!kankregWebSplit && !isNativeApp);
-  const figmaStickyPay = cartItems.length > 0 && (isNativeApp || !kankregWebSplit);
-  const checkoutPulse = useSharedValue(0);
-  const checkoutPulseStyle = useAnimatedStyle(() => ({
-    opacity: 0.18 + checkoutPulse.value * 0.55,
-    transform: [{ scale: 1 + checkoutPulse.value * 0.04 }]}));
+  const isCartBagView = !isCheckoutFlow;
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [addressType, setAddressType] = useState("Home");
@@ -127,6 +82,9 @@ export default function CartScreen({ navigation, route }) {
   const [isDetectingLocation, setIsDetectingLocation] = useState(false);
   const [couponCode, setCouponCode] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
+  const [couponError, setCouponError] = useState("");
+  const couponRequest = useRef(0);
   /** `"Razorpay"` | `"Cash on Delivery"` — must match backend `Order.paymentMethod`. */
   const [paymentMethod, setPaymentMethod] = useState("Razorpay");
   const [fieldErrors, setFieldErrors] = useState({});
@@ -141,24 +99,10 @@ export default function CartScreen({ navigation, route }) {
   const storeInfo = useStoreInfo();
   const storeRules = useMemo(() => getStoreRules(storeInfo, totalAmount), [storeInfo, totalAmount]);
   /** Why the order can't go through right now (`"closed" | "min" | "pay"`), or `null`. Disables the main button. */
-  const storeBlocked = Boolean(storeRules.blockedBy);
+  const demoBag = cartItems.some((item) => item.isLocalDemo);
+  const storeBlocked = demoBag || Boolean(storeRules.blockedBy);
   /** The shopper's pick, unless the shop has switched it off (or cash is over its limit) — then the method that still works. */
   const activePayment = pickPaymentMethod(paymentMethod, storeRules);
-
-  useEffect(() => {
-    if (reducedMotion || cartItems.length === 0 || isPlacingOrder) {
-      checkoutPulse.value = 0;
-      return undefined;
-    }
-    checkoutPulse.value = withRepeat(
-      withSequence(
-        withTiming(1, { duration: 1100, easing: Easing.bezier(0.22, 1, 0.36, 1) }),
-        withTiming(0, { duration: 1100, easing: Easing.bezier(0.65, 0, 0.35, 1) }),
-      ),
-      -1,
-      false,
-    );
-  }, [reducedMotion, cartItems.length, isPlacingOrder, checkoutPulse]);
 
   useEffect(() => {
     setFullName(user?.name || "");
@@ -188,49 +132,48 @@ export default function CartScreen({ navigation, route }) {
     }
   }, [confirmedPlace, user?.defaultAddress]);
 
+  // Coupons are quoted for a particular subtotal. Ignore a stale reply if the bag changes.
   useEffect(() => {
-    if (!appliedCoupon) return;
-    const minSubtotal = Number(appliedCoupon.minSubtotal || 0);
-    if (minSubtotal > 0 && totalAmount < minSubtotal) {
+    couponRequest.current += 1;
+    setAppliedCoupon(null);
+    setCouponError("");
+    setCheckingCoupon(false);
+  }, [totalAmount, token]);
+
+  const applyCoupon = useCallback(async (code) => {
+    const normalized = String(code || "").trim().toUpperCase();
+    if (!normalized || !token || !totalAmount || demoBag) return;
+    const request = ++couponRequest.current;
+    setError("");
+    setCouponError("");
+    setCheckingCoupon(true);
+    setCouponCode(normalized);
+    try {
+      const result = await validateCouponRequest(token, normalized, totalAmount);
+      if (request !== couponRequest.current) return;
+      setAppliedCoupon(result.coupon || null);
+      toastSuccess(result.message || "Coupon applied.", { title: "Coupon applied" });
+    } catch (err) {
+      if (request !== couponRequest.current) return;
       setAppliedCoupon(null);
+      const message = err.message || "Unable to apply coupon.";
+      if (Platform.OS === "web" && isCheckoutFlow) setCouponError(message);
+      else setError(message);
+    } finally {
+      if (request === couponRequest.current) setCheckingCoupon(false);
     }
-  }, [appliedCoupon, totalAmount]);
+  }, [token, totalAmount, demoBag, toastSuccess, isCheckoutFlow]);
 
   useFocusEffect(
     useCallback(() => {
-      const raw = route?.params?.prefillCoupon;
-      if (!raw || !isAuthenticated || !token) {
-        return undefined;
-      }
-      const normalized = String(raw).trim().toUpperCase();
-      let cancelled = false;
-      (async () => {
-        try {
-          setError("");
-          const result = await validateCouponRequest(token, normalized, totalAmount);
-          if (cancelled) return;
-          setAppliedCoupon(result.coupon || null);
-          setCouponCode(normalized);
-          toastSuccess(result.message || "Coupon applied.", { title: "Coupon applied" });
-          navigation.setParams({ prefillCoupon: undefined });
-        } catch (err) {
-          if (!cancelled) {
-            setCouponCode(normalized);
-            setAppliedCoupon(null);
-            setError(err.message || "Unable to apply coupon.");
-            navigation.setParams({ prefillCoupon: undefined });
-          }
-        }
-      })();
-      return () => {
-        cancelled = true;
-      };
-    }, [route?.params?.prefillCoupon, isAuthenticated, token, totalAmount, navigation, toastSuccess])
+      const code = route?.params?.prefillCoupon;
+      if (!code || !isAuthenticated || !token || !totalAmount || demoBag) return;
+      navigation.setParams({ prefillCoupon: undefined });
+      applyCoupon(code);
+    }, [route?.params?.prefillCoupon, isAuthenticated, token, totalAmount, demoBag, navigation, applyCoupon])
   );
 
-  const { colors: c, shadowLift, shadowPremium, isDark } = useTheme();
-  const styles = useMemo(() => createCartStyles(c, shadowLift, shadowPremium, isDark), [c, shadowLift, shadowPremium, isDark]);
-
+  const { colors: c } = useTheme();
   const profileAddress = useMemo(() => getProfileAddressCompletion(user?.defaultAddress), [user?.defaultAddress]);
 
   /** Delivery quote for the typed pincode / city. Declared before the guest early return so hook order stays stable. */
@@ -238,10 +181,11 @@ export default function CartScreen({ navigation, route }) {
     const pin = String(postalCode || "").replace(/\D/g, "");
     const cityName = String(city || "").trim();
     const hasPoint = validDeliveryCoord(latitude, longitude);
-    if (pin.length < 6 && !cityName && !hasPoint) {
+    if (demoBag || !totalAmount || (pin.length < 6 && !cityName && !hasPoint)) {
       setDeliveryQuote({ serviceable: true, fee: 0, zoneName: "", checked: false });
       return undefined;
     }
+    setDeliveryQuote({ checked: false, serviceable: true, fee: 0, pending: true });
     let cancelled = false;
     const timer = setTimeout(() => {
       checkDeliveryServiceability({
@@ -258,7 +202,7 @@ export default function CartScreen({ navigation, route }) {
             fee: Number(res?.fee || 0),
             freeAbove: Number(res?.freeAbove || 0),
             zoneName: res?.zoneName || "",
-            checked: true,
+            checked: !res?.serviceable || (res?.fee != null && Number.isFinite(Number(res.fee)) && Number(res.fee) >= 0),
             etaMinutesMin: res?.etaMinutesMin,
             etaMinutesMax: res?.etaMinutesMax,
             etaLabel: res?.etaLabel || "",
@@ -275,7 +219,7 @@ export default function CartScreen({ navigation, route }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [postalCode, city, totalAmount, latitude, longitude]);
+  }, [postalCode, city, totalAmount, latitude, longitude, demoBag]);
 
   usePickedPlace(route, navigation, (place) => {
     if (place.line1) {
@@ -296,64 +240,9 @@ export default function CartScreen({ navigation, route }) {
     if (isNativeApp) {
       return <StoreCart mode="gate" navigation={navigation} />;
     }
-    return (
-      <CustomerScreenShell style={styles.screen}>
-        <KankregScrollPage
-          scrollVariant="inner"
-          style={customerScrollFill}
-          showFooter={false}
-          stickyFooterExtra={0}
-        >
-          <KankregCustomerPageHeader
-            navigation={navigation}
-            eyebrow={CART_UI.pageEyebrow}
-            title={CART_UI.checkoutTitle}
-            showBack={false}
-            figmaOnWeb
-          />
-          <View style={styles.loginCard}>
-            <BrandLogo height={BRAND_LOGO_SIZE.footerCompact} style={styles.loginBrandLogo} />
-            <PremiumEmptyState
-              iconName="bag-handle-outline"
-              title={CART_UI.loginTitle}
-              description={CART_UI.loginDescription}
-              ctaLabel={CART_UI.loginCta}
-              ctaIconLeft="log-in-outline"
-              onCtaPress={() => navigation.navigate("Login")}
-              secondaryCtaLabel={CART_UI.browseGuestCta}
-              onSecondaryCtaPress={() => navigation.navigate("Cart")}
-            />
-          </View>
-        </KankregScrollPage>
-        <BottomNavBar />
-      </CustomerScreenShell>
-    );
+    const WebAccountGate = require("../components/WebAccountGate.web").default;
+    return <WebAccountGate navigation={navigation} route={{ name: "Checkout" }} />;
   }
-
-  const renderCartItem = (item, index = 0, { embedded = false, showDivider = false } = {}) => {
-    const lineKey = cartLineKey(item);
-    const row = (
-      <KankregCartRow
-        item={item}
-        index={index}
-        embedded={embedded}
-        showDivider={showDivider}
-        onDecrease={() => removeFromCart(item.id, item.variantLabel)}
-        onIncrease={() => addToCart(item)}
-        onRemove={() => removeLineFromCart(item.id, item.variantLabel)}
-      />
-    );
-
-    if (Platform.OS === "web" && !reducedMotion) {
-      return (
-        <SectionReveal key={lineKey} delay={staggerDelay(index)}>
-          {row}
-        </SectionReveal>
-      );
-    }
-
-    return <React.Fragment key={lineKey}>{row}</React.Fragment>;
-  };
 
   const validateAddress = () => {
     const nextErrors = {
@@ -498,25 +387,17 @@ export default function CartScreen({ navigation, route }) {
     }
   };
 
-  const handleApplyCoupon = async () => {
-    try {
-      setError("");
-      const normalized = String(couponCode || "").trim().toUpperCase();
-      if (!normalized) {
-        setError("Enter coupon code.");
-        return;
-      }
-      const result = await validateCouponRequest(token, normalized, totalAmount);
-      setAppliedCoupon(result.coupon || null);
-      setCouponCode(normalized);
-      toastSuccess(result.message || "Coupon applied.", { title: "Coupon applied" });
-    } catch (err) {
-      setAppliedCoupon(null);
-      setError(err.message || "Unable to apply coupon.");
-    }
+  const handleApplyCoupon = () => applyCoupon(couponCode);
+  const handleCouponChange = (code) => {
+    couponRequest.current += 1;
+    setCheckingCoupon(false);
+    setCouponError("");
+    setAppliedCoupon(null);
+    setCouponCode(code);
   };
 
-  const deliveryFee = deliveryQuote.checked && deliveryQuote.serviceable ? Number(deliveryQuote.fee || 0) : 0;
+  const bill = calculateCartBill(totalAmount, cartItems.length, deliveryQuote, appliedCoupon);
+  const { deliveryFee, platformFee, discount: discountAmount, total: payableAmount } = bill;
   const deliveryBlocked = deliveryQuote.checked && !deliveryQuote.serviceable;
   const deliveryHint = deliveryBlocked
     ? deliveryQuote.message || DELIVERY_NOT_POSSIBLE
@@ -531,13 +412,9 @@ export default function CartScreen({ navigation, route }) {
           .filter(Boolean)
           .join(" · ")
       : "";
-  // The service fee belongs to an order, not to an empty bag (the API charges the same 1.20 per order).
-  const platformFee = cartItems.length > 0 ? 1.2 : 0;
-  const discountAmount = Number(appliedCoupon?.discountAmount || 0);
-  const payableAmount = Math.max(0, totalAmount + deliveryFee + platformFee - discountAmount);
   const isRazorpayMethod = activePayment === "Razorpay";
   /** While the shop's rules stop the order, the web buttons say why ("Closed right now", "Add ₹120 more") instead of their usual label. */
-  const primaryCtaLabel = storeBlocked
+  const primaryCtaLabel = demoBag ? "Demo only" : storeBlocked
     ? storeRules.dockNote
     : isCartBagView
       ? isAuthenticated
@@ -548,21 +425,17 @@ export default function CartScreen({ navigation, route }) {
         : CART_UI.placeOrderCta;
 
   const handlePrimaryCta = () => {
+    if (demoBag || checkingCoupon) return;
     if (isCartBagView) {
       if (!isAuthenticated) {
-        navigation.navigate("Login");
+        navigation.navigate("Login", { returnTo: "Checkout" });
         return;
       }
-      navigation.navigate("Checkout");
+      navigation.navigate("Checkout", appliedCoupon?.code ? { prefillCoupon: appliedCoupon.code } : undefined);
       return;
     }
     handlePlaceOrder();
   };
-
-  const cartEyebrow =
-    cartItems.length > 0
-      ? `Your bag · ${totalItems} item${totalItems === 1 ? "" : "s"}`
-      : CART_UI.pageEyebrow;
 
   const appliedCouponText = appliedCoupon
     ? `−${formatINR(appliedCoupon.discountAmount || 0)}`
@@ -602,19 +475,20 @@ export default function CartScreen({ navigation, route }) {
       returnTo: isCheckoutFlow ? "Checkout" : "Cart",
     });
 
+  const formSetters = {
+    fullName: setFullName,
+    phone: setPhone,
+    addressType: setAddressType,
+    houseNumber: setHouseNumber,
+    line1: setLine1,
+    landmark: setLandmark,
+    city: setCity,
+    postalCode: setPostalCode,
+    country: setCountry,
+    note: setNote,
+  };
+  const form = { fullName, phone, addressType, houseNumber, line1, landmark, city, postalCode, country, note };
   if (isNativeApp) {
-    const formSetters = {
-      fullName: setFullName,
-      phone: setPhone,
-      addressType: setAddressType,
-      houseNumber: setHouseNumber,
-      line1: setLine1,
-      landmark: setLandmark,
-      city: setCity,
-      postalCode: setPostalCode,
-      country: setCountry,
-      note: setNote,
-    };
     return (
       <StoreCart
         mode={isCheckoutFlow ? "checkout" : "bag"}
@@ -627,7 +501,7 @@ export default function CartScreen({ navigation, route }) {
         onRemove={(item) => removeLineFromCart(item.id, item.variantLabel)}
         coupon={{
           code: couponCode,
-          onChange: setCouponCode,
+          onChange: handleCouponChange,
           onApply: handleApplyCoupon,
           appliedText: appliedCouponText,
         }}
@@ -642,7 +516,7 @@ export default function CartScreen({ navigation, route }) {
           discount: discountAmount,
           total: payableAmount,
         }}
-        form={{ fullName, phone, addressType, houseNumber, line1, landmark, city, postalCode, country, note }}
+        form={form}
         onFormChange={(key, value) => formSetters[key]?.(value)}
         fieldErrors={fieldErrors}
         error={error}
@@ -662,1305 +536,65 @@ export default function CartScreen({ navigation, route }) {
     );
   }
 
+  if (isCartSyncing && !cartItems.length) {
+    const AuthGateShell = require("../components/AuthGateShell").default;
+    return <AuthGateShell navigation={navigation} />;
+  }
+
+  const coupon = isCartBagView && isAuthenticated && !demoBag ? (
+    <KankregCartCouponStrip
+      value={couponCode}
+      onChangeText={handleCouponChange}
+      onApply={handleApplyCoupon}
+      appliedLabel={appliedCouponText}
+      busy={checkingCoupon}
+    />
+  ) : null;
+
+  if (isCartBagView || cartItems.length === 0) {
+    const WebShoppingBag = require("../components/kankreg/WebShoppingBag.web").default;
+    return (
+      <CustomerScreenShell style={styles.screen}>
+        <KankregScrollPage scrollVariant="inner" style={styles.scrollFill} keyboardShouldPersistTaps="handled">
+          <WebShoppingBag navigation={navigation} demo={demoBag} rules={storeRules}
+            delivery={deliveryQuote} deliveryHint={deliveryHint} platformFee={platformFee}
+            discount={discountAmount} discountCode={appliedCoupon?.code} total={payableAmount}
+            coupon={coupon} error={error} disabled={isCartSyncing || checkingCoupon || storeBlocked}
+            cta={primaryCtaLabel} onCheckout={handlePrimaryCta} />
+        </KankregScrollPage>
+      </CustomerScreenShell>
+    );
+  }
+
+  const WebCheckout = require("../components/checkout/WebCheckout.web").default;
   return (
-    <CustomerScreenShell style={styles.screen}>
-      <KankregScrollPage
-        scrollVariant="inner"
-        style={styles.scrollFill}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        stickyFooterExtra={0}
-      >
-        {isCheckoutFlow && kankregWebSplit ? (
-          <KankregUnifiedPageHeader
-            navigation={navigation}
-            title={CART_UI.checkoutTitle}
-            showBack
-            onBack={() => navigation.navigate("Cart")}
-            showBrand={false}
-            showLocation={false}
-          />
-        ) : Platform.OS === "web" && !isCheckoutFlow ? (
-          <SectionHeader
-            eyebrow={cartEyebrow}
-            title={CART_UI.pageTitle}
-            kicker={CART_UI.trustLine}
-          />
-        ) : (
-          <KankregCustomerPageHeader
-            eyebrow={isCheckoutFlow ? undefined : cartEyebrow}
-            title={isCheckoutFlow ? CART_UI.checkoutTitle : CART_UI.pageTitle}
-            navigation={navigation}
-            showBack={false}
-            figmaOnWeb
-          />
-        )}
-        {isCheckoutFlow ? <KankregCheckoutSteps active={2} /> : null}
-
-        {storeRules.closed ? (
-          <KankregStoreNotice
-            icon={storeRules.closed.reason === "paused" ? "pause-circle-outline" : "moon-outline"}
-            title={storeRules.closed.title}
-            message={storeRules.closed.message}
-            chip={storeRules.closed.reopensIn}
-          />
-        ) : null}
-
-        <KankregSplitLayout
-          asideStyle={isDesktop ? styles.cartRightCol : undefined}
-          main={
-        <>
-
-        {(!kankregWebSplit || !isCheckoutFlow) && cartItems.length === 0 ? (
-          <SectionReveal index={0} preset="scale-in">
-          <View style={styles.emptyCard}>
-            <BrandLogo height={BRAND_LOGO_SIZE.footerCompact} style={styles.emptyBrandLogo} />
-            <PremiumEmptyState
-              iconName="cart-outline"
-              title={CART_UI.emptyTitle}
-              description={CART_UI.emptyDescription}
-              ctaLabel={CART_UI.browseCta}
-              ctaIconLeft="storefront-outline"
-              onCtaPress={() => navigation.navigate(Platform.OS === "web" ? "Shop" : "Home")}
-            />
-          </View>
-          </SectionReveal>
-        ) : (!kankregWebSplit || !isCheckoutFlow) ? (
-          <View style={styles.bagSection}>
-            <View style={styles.bagHeader}>
-              <View style={styles.bagHeaderTop}>
-                <View style={styles.bagHeaderCopy}>
-                  <Text style={styles.itemsSectionLabel}>{CART_UI.itemsSectionLabel}</Text>
-                  {Platform.OS !== "web" ? (
-                    <View style={styles.trustStripInline}>
-                      <Ionicons name="shield-checkmark-outline" size={14} color={isDark ? c.primaryBright : "#3C6248"} />
-                      <Text style={styles.trustStripText}>{CART_UI.trustLine}</Text>
-                    </View>
-                  ) : null}
-                </View>
-                <View style={[styles.bagSubtotalChip, Platform.OS === "web" && styles.bagSubtotalChipAtelier]}>
-                  <Text style={styles.bagSubtotalLabel}>{CART_UI.stickySubtotalLabel}</Text>
-                  <Text style={styles.bagSubtotalPreview}>{formatINR(totalAmount)}</Text>
-                </View>
-              </View>
-              {storeRules.minNote ? (
-                <KankregStoreNotice compact icon="arrow-up-circle-outline" message={storeRules.minNote} style={styles.ruleNote} />
-              ) : null}
-            </View>
-            <View style={styles.itemsPanel}>
-              {cartItems.map((item, idx) =>
-                renderCartItem(item, idx, {
-                  embedded: true,
-                  showDivider: idx < cartItems.length - 1,
-                })
-              )}
-            </View>
-          </View>
-        ) : null}
-
-        {cartItems.length > 0 && isCheckoutFlow && kankregWebSplit ? <GoldHairline marginVertical={spacing.md} /> : null}
-
-        {showCheckoutDetails && (!kankregWebSplit || isCheckoutFlow) ? (
-          <KankregCheckoutForm
-            fullName={fullName}
-            onFullNameChange={setFullName}
-            phone={phone}
-            onPhoneChange={setPhone}
-            addressType={addressType}
-            onAddressTypeChange={setAddressType}
-            houseNumber={houseNumber}
-            onHouseNumberChange={setHouseNumber}
-            line1={line1}
-            onLine1Change={setLine1}
-            landmark={landmark}
-            onLandmarkChange={setLandmark}
-            city={city}
-            onCityChange={setCity}
-            postalCode={postalCode}
-            onPostalCodeChange={setPostalCode}
-            country={country}
-            onCountryChange={setCountry}
-            note={note}
-            onNoteChange={setNote}
-            error={error}
-            onDismissError={() => setError("")}
-            fieldErrors={fieldErrors}
-            isDetectingLocation={isDetectingLocation}
-            onUseGps={handleUseCurrentLocation}
-            onOpenMap={openMap}
-            onUseSavedAddress={handleUseSavedAddress}
-            hasSavedAddress={profileAddress.complete}
-            isCompact={isCompact}
-          />
-        ) : null}
-
-        {showCheckoutDetails && (!kankregWebSplit || isCheckoutFlow) && cartItems.length > 0 ? (
-          <KankregCheckoutSectionCard title="Payment">
-            <PaymentMethodSelector
-              value={activePayment}
-              onChange={setPaymentMethod}
-              disabled={isPlacingOrder}
-              availability={storeRules.pay}
-              embedded
-              compact
-            />
-            {storeRules.noPayment ? (
-              <KankregStoreNotice compact message={STORE_RULES.pay.none} style={styles.ruleNote} />
-            ) : null}
-          </KankregCheckoutSectionCard>
-        ) : null}
-
-        </>
-          }
-          aside={
-        <>
-        {kankregWebSplit && !isCheckoutFlow ? (
-          <KankregCartSummaryCard
-            subtotal={totalAmount}
-            discount={discountAmount}
-            discountLabel={appliedCoupon?.code ? `Coupon ${appliedCoupon.code}` : undefined}
-            platformFee={platformFee}
-            deliveryFee={deliveryFee}
-            deliveryBlocked={deliveryBlocked}
-            deliveryHint={deliveryHint}
-            total={payableAmount}
-            ctaLabel={primaryCtaLabel}
-            onPress={handlePrimaryCta}
-            disabled={cartItems.length === 0 || deliveryBlocked || storeBlocked}
-            loading={isPlacingOrder}
-            showCoupon
-            couponCode={couponCode}
-            onCouponChange={setCouponCode}
-            onApplyCoupon={handleApplyCoupon}
-            appliedCouponText={appliedCouponText}
-            itemCount={totalItems}
-          />
-        ) : !figmaStickyPay ? (
-        <PremiumCard variant="muted" padding="md" style={styles.summaryCardWrap}>
-          {kankregWebSplit ? (
-            <Text style={styles.summarySerifTitle}>
-              {isCheckoutFlow ? "Order total" : "Order summary"}
-            </Text>
-          ) : null}
-          <View style={styles.summaryInner}>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>{CART_UI.stickySubtotalLabel}</Text>
-              <Text style={styles.summaryValue}>{formatINR(totalAmount)}</Text>
-            </View>
-            {storeRules.minNote ? (
-              <KankregStoreNotice compact icon="arrow-up-circle-outline" message={storeRules.minNote} />
-            ) : null}
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>{CART_UI.shippingLabel}</Text>
-              <Text
-                style={
-                  deliveryBlocked
-                    ? [styles.summaryValue, { color: c.danger }]
-                    : deliveryFee > 0
-                      ? styles.summaryValue
-                      : styles.shippingFree
-                }
-              >
-                {deliveryBlocked
-                  ? "Unavailable"
-                  : deliveryFee > 0
-                    ? formatINR(deliveryFee)
-                    : CART_UI.shippingFree}
-              </Text>
-            </View>
-            {deliveryHint ? (
-              <Text style={[styles.deliveryHint, { color: deliveryBlocked ? c.danger : c.textMuted }]}>
-                {deliveryHint}
-              </Text>
-            ) : null}
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>{CART_UI.serviceFeeLabel}</Text>
-              <Text style={styles.summaryValue}>{formatINR(platformFee)}</Text>
-            </View>
-            {discountAmount > 0 ? (
-              <View style={styles.summaryRow}>
-                <Text style={styles.summaryLabel}>Discount</Text>
-                <Text style={styles.summaryDiscountValue}>- {formatINR(discountAmount)}</Text>
-              </View>
-            ) : null}
-            <View style={[styles.summaryDivider, { backgroundColor: c.border }]} />
-            <Text style={styles.totalAmountLabel}>{CART_UI.totalLabel}</Text>
-            <View style={styles.totalAmountRow}>
-              <Text style={[styles.totalAmountSerif, { color: isDark ? c.textPrimary : ALCHEMY.brown }]}>{formatINR(payableAmount)}</Text>
-              <View style={styles.inrBadge}>
-                <Text style={styles.inrBadgeText}>INR</Text>
-              </View>
-            </View>
-          </View>
-        </PremiumCard>
-        ) : null}
-
-        {!figmaStickyPay && !(kankregWebSplit && !isCheckoutFlow) ? (
-        <View style={styles.cartCtaDock}>
-          <View style={styles.checkoutCtaWrap}>
-            {cartItems.length > 0 && !isPlacingOrder && !reducedMotion ? (
-              <Animated.View style={[styles.checkoutPulseGlow, checkoutPulseStyle, styles.peNone]} />
-            ) : null}
-            <TouchableOpacity
-              activeOpacity={0.92}
-              onPress={handlePrimaryCta}
-              disabled={cartItems.length === 0 || isPlacingOrder || deliveryBlocked || storeBlocked}
-              style={styles.checkoutGradientWrap}
-              accessibilityRole="button"
-              accessibilityLabel={primaryCtaLabel}
-            >
-              {cartItems.length === 0 || isPlacingOrder || storeBlocked ? (
-                <View style={[styles.checkoutGradientBtn, styles.checkoutGradientMuted]}>
-                  <Text style={styles.checkoutGradientText}>
-                    {cartItems.length === 0
-                      ? "ADD ITEMS TO CONTINUE"
-                      : isPlacingOrder
-                        ? "PLACING ORDER…"
-                        : primaryCtaLabel.toUpperCase()}
-                  </Text>
-                </View>
-              ) : (
-                <LinearGradient
-                  colors={["#788844", "#244424", "#244424"]}
-                  locations={[0, 0.45, 1]}
-                  start={{ x: 0, y: 0.5 }}
-                  end={{ x: 1, y: 0.5 }}
-                  style={styles.checkoutGradientBtn}
-                >
-                  <View style={styles.checkoutCtaInner}>
-                    <Text style={[styles.checkoutGradientText, styles.checkoutGradientTextShrink]}>{primaryCtaLabel}</Text>
-                    <View style={styles.checkoutArrowCircle}>
-                      <Ionicons name="arrow-forward" size={17} color="#5C3D12" />
-                    </View>
-                  </View>
-                </LinearGradient>
-              )}
-            </TouchableOpacity>
-          </View>
-        </View>
-        ) : null}
-        </>
-          }
-        />
-</KankregScrollPage>
-      {figmaStickyPay ? (
-        <KankregCartPayBar
-          mode="inline"
-          compact
-          subtotal={totalAmount}
-          discount={discountAmount}
-          discountLabel={appliedCoupon?.code ? `Coupon ${appliedCoupon.code}` : undefined}
-          total={payableAmount}
-          ctaLabel={primaryCtaLabel}
-          onPress={handlePrimaryCta}
-          disabled={cartItems.length === 0 || deliveryBlocked || storeBlocked}
-          loading={isPlacingOrder}
-          itemCount={totalItems}
-        />
-      ) : null}
-      <BottomNavBar />
-      <CheckoutPlacingOverlay visible={isPlacingOrder} />
-    </CustomerScreenShell>
+    <WebCheckout items={cartItems} form={form}
+      onChange={(key, value) => {
+        formSetters[key]?.(value);
+        if (["line1", "city", "postalCode", "country"].includes(key)) {
+          // A pin from the previous address must not override the shopper's edit.
+          setLatitude(null);
+          setLongitude(null);
+        }
+      }}
+      location={{
+        saved: profileAddress.complete, onSaved: handleUseSavedAddress, busy: isDetectingLocation,
+        onGps: handleUseCurrentLocation, onMap: openMap,
+      }}
+      bill={bill} delivery={deliveryQuote} deliveryHint={deliveryHint} rules={storeRules} demoBag={demoBag}
+      coupon={!demoBag && {
+        value: couponCode, onChange: handleCouponChange, onApply: handleApplyCoupon,
+        applied: appliedCoupon, busy: checkingCoupon, error: couponError,
+      }}
+      payment={activePayment} onPayment={setPaymentMethod}
+      error={error} onClearError={() => setError("")}
+      disabled={storeBlocked} busy={isCartSyncing || checkingCoupon || deliveryQuote.pending} placing={isPlacingOrder}
+      cta={primaryCtaLabel} onOrder={handlePrimaryCta} onBack={() => navigation.navigate("Cart", {})}
+    />
   );
 }
 
-function createCartStyles(c, shadowLift, shadowPremium, isDark) {
-  return StyleSheet.create({
-  screen: {
-    flex: 1,
-    flexDirection: "column",
-    width: "100%",
-    alignSelf: "center",
-    maxWidth: Platform.select({ web: layout.maxContentWidth + 96, default: "100%" })},
-  scrollFill: {
-    flex: 1,
-    flexGrow: 1,
-    flexShrink: 1,
-    minHeight: 0,
-    width: "100%"},
-  cartGridRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.xl + 4},
-  cartLeftCol: {
-    flex: 1,
-    minWidth: 0},
-  cartRightCol: {
-    width: 360,
-    flexShrink: 0,
-    ...Platform.select({
-      web: {
-        position: "sticky",
-        top: getKankregChromeTop() + spacing.xl + 2,
-        alignSelf: "flex-start"},
-      default: {}})},
-  addressBoxInner: {
-    gap: spacing.sm},
-  summaryMetaLine: {
-    fontSize: typography.bodySmall,
-    fontFamily: fonts.medium,
-    marginBottom: spacing.sm},
-  stickyPayBar: {
-    position: "absolute",
-    left: spacing.md,
-    right: spacing.md,
-    zIndex: 40,
-    padding: spacing.sm,
-    borderRadius: radius.lg,
-    backgroundColor: isDark ? "rgba(28, 25, 23, 0.94)" : "rgba(255, 252, 248, 0.96)",
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.border,
-    ...shadowPremium},
-  selectionCard: {
-    backgroundColor: isDark ? c.surface : ALCHEMY.cardBg,
-    borderRadius: radius.xxl,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: isDark ? "rgba(52, 211, 153, 0.14)" : ALCHEMY.pillInactive,
-    borderTopWidth: 3,
-    borderTopColor: isDark ? c.primaryBorder : ALCHEMY.gold,
-    marginBottom: spacing.md,
-    overflow: "hidden",
-    ...shadowPremium,
-    ...Platform.select({
-      ios: {
-        shadowColor: isDark ? "#E8C85A" : "#3D2A12",
-        shadowOpacity: isDark ? 0.12 : 0.08,
-        shadowRadius: isDark ? 16 : 14},
-      android: { elevation: isDark ? 4 : 3 },
-      default: {}})},
-  selectionCardRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.sm,
-    padding: spacing.md},
-  selectionCardRowStack: {
-    flexDirection: "column",
-    gap: 0,
-    padding: 0},
-  selectionThumb: {
-    width: 100,
-    height: 100,
-    borderRadius: radius.lg,
-    backgroundColor: isDark ? c.surfaceMuted : "#FFFFFF",
-    overflow: "hidden"},
-  selectionThumbStack: {
-    width: "100%",
-    height: 148,
-    borderRadius: 0,
-    borderTopLeftRadius: radius.xxl,
-    borderTopRightRadius: radius.xxl},
-  selectionImagePlaceholder: {
-    alignItems: "center",
-    justifyContent: "center"},
-  selectionBody: {
-    flex: 1,
-    minWidth: 0,
-    paddingVertical: spacing.xs,
-    paddingRight: spacing.sm,
-    paddingLeft: 0},
-  selectionBodyStack: {
-    paddingLeft: spacing.md,
-    paddingRight: spacing.md,
-    paddingBottom: spacing.md,
-    paddingTop: spacing.sm},
-  selectionTitleRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: spacing.md,
-    marginBottom: spacing.xs},
-  selectionName: {
-    flex: 1,
-    fontFamily: FONT_BODY_SEMIBOLD,
-    fontSize: typography.h3,
-    color: c.textPrimary,
-    lineHeight: 26},
-  selectionPrice: {
-    fontFamily: FONT_PRICE,
-    fontSize: typography.h3,
-    color: isDark ? c.textPrimary : ALCHEMY.brown,
-    fontVariant: ["tabular-nums"]},
-  selectionDesc: {
-    fontSize: typography.caption,
-    fontFamily: fonts.regular,
-    color: c.textSecondary,
-    lineHeight: 18,
-    marginBottom: spacing.sm},
-  sizeBadge: {
-    alignSelf: "flex-start",
-    backgroundColor: isDark ? c.surfaceMuted : "#FFF",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-    marginBottom: spacing.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.border},
-  sizeBadgeText: {
-    fontSize: 10,
-    fontFamily: fonts.bold,
-    color: c.textMuted,
-    letterSpacing: 0.6},
-  selectionActionsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between"},
-  qtyPillBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: isDark ? c.surfaceMuted : "#FFF",
-    borderRadius: semanticRadius.full,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.border,
-    paddingHorizontal: 4},
-  qtyPillHit: {
-    width: 38,
-    height: 38,
-    alignItems: "center",
-    justifyContent: "center"},
-  qtyPillNum: {
-    minWidth: 28,
-    textAlign: "center",
-    fontFamily: fonts.bold,
-    fontSize: typography.body,
-    color: c.textPrimary},
-  removeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingVertical: 8,
-    paddingLeft: 8},
-  removeRowText: {
-    fontSize: 11,
-    fontFamily: fonts.bold,
-    letterSpacing: 0.8,
-    color: isDark ? c.textMuted : ALCHEMY.brownMuted},
-  upsellSection: {
-    backgroundColor: isDark ? c.surface : ALCHEMY.cardBg,
-    borderRadius: radius.xl,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: isDark ? c.border : ALCHEMY.pillInactive,
-    borderTopWidth: 2,
-    borderTopColor: isDark ? c.primaryBorder : ALCHEMY.gold,
-    padding: spacing.md,
-    marginBottom: spacing.lg,
-    ...shadowLift},
-  upsellRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    backgroundColor: isDark ? c.surfaceMuted : "#FFFFFF",
-    borderRadius: radius.lg,
-    padding: spacing.sm,
-    marginBottom: spacing.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: isDark ? c.border : ALCHEMY.pillInactive},
-  upsellThumb: {
-    width: 72,
-    height: 72,
-    borderRadius: 12,
-    backgroundColor: c.surfaceMuted},
-  upsellMeta: {
-    flex: 1,
-    minWidth: 0},
-  upsellName: {
-    fontFamily: FONT_BODY_SEMIBOLD,
-    fontSize: typography.bodySmall,
-    color: c.textPrimary,
-    lineHeight: 20},
-  upsellPrice: {
-    marginTop: 4,
-    fontFamily: fonts.bold,
-    fontSize: typography.bodySmall,
-    color: c.textPrimary},
-  upsellAdd: {
-    marginTop: spacing.sm,
-    alignSelf: "flex-start"},
-  upsellAddText: {
-    fontSize: 11,
-    fontFamily: fonts.extrabold,
-    letterSpacing: 1,
-    color: isDark ? c.primaryBright : ALCHEMY.brown,
-    textDecorationLine: "underline"},
-  summaryCardWrap: {
-    marginBottom: spacing.lg,
-    alignSelf: "stretch"},
-  summarySerifTitle: {
-    fontFamily: FONT_HEADING,
-    fontSize: 22,
-    color: isDark ? c.textPrimary : ALCHEMY.brown,
-    marginBottom: spacing.md},
-  shippingFree: {
-    fontFamily: fonts.bold,
-    fontSize: typography.bodySmall,
-    color: isDark ? c.primaryBright : "#C9A227"},
-  deliveryHint: {
-    fontFamily: fonts.regular,
-    fontSize: 11,
-    lineHeight: 15,
-    marginBottom: 4,
-  },
-  totalAmountLabel: {
-    fontSize: 10,
-    fontFamily: fonts.bold,
-    letterSpacing: 1.2,
-    color: c.textMuted,
-    marginTop: spacing.sm,
-    marginBottom: spacing.xs},
-  totalAmountRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    marginBottom: spacing.md},
-  totalAmountSerif: {
-    fontFamily: FONT_PRICE,
-    fontSize: 28,
-    letterSpacing: -0.3,
-    fontVariant: ["tabular-nums"]},
-  inrBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.border,
-    backgroundColor: isDark ? c.surfaceMuted : "#FFF"},
-  inrBadgeText: {
-    fontSize: 10,
-    fontFamily: fonts.bold,
-    color: c.textMuted,
-    letterSpacing: 0.5},
-  summaryPaymentHint: {
-    marginTop: spacing.sm,
-    fontFamily: fonts.semibold,
-    fontSize: typography.caption,
-    lineHeight: 18},
-  summaryPaymentHintOnline: {
-    color: c.primary},
-  summaryPaymentHintCod: {
-    color: c.secondaryDark},
-  summaryTrustRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    gap: spacing.sm,
-    paddingTop: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: c.border},
-  summaryTrustItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4},
-  summaryTrustText: {
-    fontSize: 9,
-    fontFamily: fonts.bold,
-    letterSpacing: 0.5,
-    color: c.textMuted},
-  cartCtaDock: {
-    marginTop: spacing.md,
-    paddingTop: spacing.lg + 4,
-    paddingBottom: spacing.lg,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.xxl,
-    overflow: "hidden",
-    borderWidth: isDark ? StyleSheet.hairlineWidth : StyleSheet.hairlineWidth * 2,
-    borderTopWidth: isDark ? StyleSheet.hairlineWidth : 3,
-    borderColor: isDark ? "rgba(52, 211, 153, 0.18)" : "rgba(138, 90, 18, 0.18)",
-    borderTopColor: isDark ? "rgba(52, 211, 153, 0.18)" : ALCHEMY.gold,
-    backgroundColor: isDark ? "rgba(14, 12, 10, 0.88)" : "rgba(255, 251, 244, 0.96)",
-    ...Platform.select({
-      ios: {
-        shadowColor: isDark ? "#000" : "#3D2A12",
-        shadowOffset: { width: 0, height: 14 },
-        shadowOpacity: isDark ? 0.4 : 0.12,
-        shadowRadius: 22},
-      android: { elevation: isDark ? 10 : 6 },
-      web: {
-        boxShadow: isDark
-          ? "0 24px 48px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255, 230, 170, 0.08)"
-          : "0 24px 48px rgba(22, 69, 51, 0.14), inset 0 1px 0 rgba(255, 253, 251, 0.9)"},
-      default: {}}),
-    gap: spacing.sm + 4},
-  checkoutCtaWrap: {
-    position: "relative",
-    marginTop: 0},
-  checkoutPulseGlow: {
-    position: "absolute",
-    top: -8,
-    left: -4,
-    right: -4,
-    bottom: -8,
-    borderRadius: semanticRadius.full,
-    backgroundColor: isDark ? "rgba(52, 211, 153, 0.42)" : "rgba(199, 154, 58, 0.4)",
-    ...Platform.select({
-      web: { filter: "blur(22px)" },
-      default: {}}),
-    zIndex: -1},
-  checkoutGradientWrap: {
-    marginBottom: 0,
-    borderRadius: semanticRadius.full,
-    overflow: "hidden",
-    ...Platform.select({
-      web: {
-        boxShadow: isDark
-          ? "0 16px 36px rgba(0,0,0,0.55), 0 4px 12px rgba(52, 211, 153, 0.12)"
-          : "0 14px 28px rgba(22, 69, 51, 0.22)"},
-      ios: {
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: isDark ? 0.4 : 0.18,
-        shadowRadius: 18},
-      android: { elevation: isDark ? 8 : 6 },
-      default: {}})},
-  checkoutGradientBtn: {
-    minHeight: 54,
-    paddingVertical: 16,
-    paddingHorizontal: spacing.lg + 2,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: semanticRadius.full,
-    borderWidth: 1,
-    borderColor: isDark ? "rgba(255, 240, 200, 0.35)" : "rgba(255, 252, 248, 0.5)"},
-  checkoutCtaInner: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-    width: "100%",
-    paddingHorizontal: 4},
-  checkoutArrowCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: c.onPrimary,
-    alignItems: "center",
-    justifyContent: "center",
-    ...Platform.select({
-      ios: {
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.15,
-        shadowRadius: 2},
-      android: { elevation: 2 },
-      default: {}})},
-  checkoutGradientMuted: {
-    backgroundColor: c.textMuted},
-  checkoutGradientText: {
-    color: c.onPrimary,
-    fontFamily: fonts.extrabold,
-    fontSize: typography.bodySmall + 1,
-    letterSpacing: 1.35},
-  checkoutGradientTextShrink: {
-    flexShrink: 1,
-    textAlign: "center",
-    fontSize: typography.bodySmall,
-    letterSpacing: 0.8},
-  continueExploreWrap: {
-    alignSelf: "stretch",
-    alignItems: "center",
-    marginBottom: 0,
-    paddingVertical: 2},
-  continueExploreWrapPressed: {
-    opacity: 0.88,
-    transform: [{ scale: 0.992 }]},
-  continueExploreInner: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    minHeight: 48,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: 12,
-    alignSelf: "stretch",
-    borderRadius: semanticRadius.full,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderColor: isDark ? "rgba(52, 211, 153, 0.62)" : "rgba(138, 90, 18, 0.5)",
-    backgroundColor: isDark ? "rgba(52, 211, 153, 0.08)" : "rgba(255, 251, 244, 1)"},
-  continueExploreInnerHover: Platform.select({
-    web: {
-      backgroundColor: isDark ? "rgba(52, 211, 153, 0.14)" : "rgba(255, 244, 224, 1)"},
-    default: {}}),
-  continueExploreText: {
-    fontSize: 12,
-    fontFamily: fonts.extrabold,
-    letterSpacing: 1.35,
-    color: isDark ? ALCHEMY.gold : ALCHEMY.brown,
-    textDecorationLine: "none"},
-  checkoutProgress: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: spacing.md,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.xxl,
-    borderWidth: 1,
-    borderColor: c.border,
-    borderTopWidth: 2,
-    borderTopColor: c.primaryBorder,
-    backgroundColor: c.surface,
-    gap: spacing.xs,
-    ...shadowLift},
-  progressStep: {
-    flex: 1,
-    alignItems: "center",
-    gap: 6},
-  progressTrackSeg: {
-    width: "100%",
-    height: 4,
-    borderRadius: radius.pill,
-    backgroundColor: c.border,
-    maxWidth: 72},
-  progressTrackSegActive: {
-    backgroundColor: c.primary},
-  progressLabel: {
-    fontSize: 10,
-    fontFamily: fonts.semibold,
-    color: c.textMuted,
-    textAlign: "center"},
-  progressLabelActive: {
-    color: c.primaryDark,
-    fontFamily: fonts.bold},
-  trustStrip: {
-    marginBottom: spacing.md,
-    borderRadius: radius.xxl,
-    borderWidth: 1,
-    borderColor: c.border,
-    backgroundColor: c.surfaceMuted,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.sm},
-  trustRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    gap: spacing.md,
-    paddingVertical: spacing.xs},
-  trustItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6},
-  trustText: {
-    fontSize: 12,
-    fontFamily: fonts.medium,
-    color: c.textSecondary},
-  loginCard: {
-    ...customerPanel(c, shadowPremium, isDark),
-    padding: spacing.xl,
-    alignItems: "center"},
-  loginBrandLogo: {
-    marginBottom: spacing.sm},
-  loginIconWrap: {
-    width: 56,
-    height: 56,
-    borderRadius: radius.pill,
-    backgroundColor: c.primarySoft,
-    borderWidth: 1,
-    borderColor: c.primaryBorder,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: spacing.md},
-  cartHeroIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.pill,
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.primaryBorder,
-    alignItems: "center",
-    justifyContent: "center"},
-  cartHero: {
-    ...customerPanel(c, shadowPremium, isDark),
-    marginBottom: spacing.md,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.md},
-  cartHeroTextBlock: {
-    flex: 1},
-  cartHeroEyebrow: {
-    fontSize: typography.overline,
-    fontFamily: fonts.semibold,
-    color: c.textMuted,
-    letterSpacing: 1,
-    textTransform: "uppercase",
-    marginBottom: 4},
-  cartHeroTitle: {
-    color: c.primaryDark,
-    fontSize: typography.h3,
-    fontFamily: fonts.extrabold},
-  cartHeroAccent: {
-    width: 44,
-    height: 3,
-    borderRadius: radius.pill,
-    marginTop: spacing.sm,
-    marginBottom: spacing.xs},
-  cartHeroSubtitle: {
-    marginTop: 0,
-    color: c.textSecondary,
-    fontSize: typography.bodySmall,
-    fontFamily: fonts.semibold,
-    lineHeight: 20},
-  listSection: {
-    marginBottom: spacing.md},
-  nativeListSection: {
-    paddingHorizontal: FIGMA.gutter,
-    paddingBottom: spacing.xl * 3,
-  },
-  figmaListSection: {
-    paddingHorizontal: FIGMA.gutter,
-  },
-  bagHeader: {
-    marginHorizontal: FIGMA.gutter,
-    marginBottom: 0,
-    paddingHorizontal: 4,
-    paddingVertical: 4,
-    borderRadius: 0,
-    borderWidth: 0,
-    backgroundColor: "transparent",
-  },
-  bagSection: {
-    width: "100%",
-    flexDirection: "column",
-    gap: spacing.md,
-    marginBottom: spacing.md,
-  },
-  bagHeaderTop: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    justifyContent: "space-between",
-    gap: spacing.md,
-    width: "100%",
-  },
-  bagHeaderCopy: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: "column",
-    gap: 6,
-  },
-  bagSubtotalChip: {
-    flexShrink: 0,
-    alignItems: "flex-end",
-    gap: 2,
-    paddingHorizontal: 0,
-    paddingVertical: 0,
-    borderRadius: 0,
-    borderWidth: 0,
-    backgroundColor: "transparent",
-  },
-  bagSubtotalChipAtelier: {
-    borderWidth: 0,
-    backgroundColor: "transparent",
-    paddingHorizontal: 0,
-    paddingVertical: 0,
-    borderRadius: 0,
-  },
-  bagSubtotalLabel: {
-    fontFamily: fonts.bold,
-    fontSize: 10,
-    letterSpacing: 1,
-    textTransform: "uppercase",
-    color: c.textMuted,
-  },
-  itemsPanel: {
-    marginHorizontal: FIGMA.gutter,
-    borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: isDark ? c.border : "rgba(36, 68, 36, 0.1)",
-    borderTopWidth: 2,
-    borderTopColor: isDark ? "rgba(220,172,116,0.45)" : ALCHEMY.gold,
-    backgroundColor: isDark ? c.surface : "#FFFFFF",
-    overflow: "hidden",
-    paddingVertical: 4,
-    ...Platform.select({
-      web: { boxShadow: "0 14px 36px -22px rgba(36, 68, 36, 0.22)" },
-      default: shadowPremium,
-    }),
-  },
-  itemsSectionLabel: {
-    fontFamily: FONT_HEADING,
-    fontSize: 20,
-    lineHeight: 26,
-    color: c.textPrimary,
-    letterSpacing: -0.3,
-  },
-  bagSubtotalPreview: {
-    fontFamily: FONT_PRICE,
-    fontSize: 18,
-    color: isDark ? c.primaryBright : ALCHEMY.brown,
-    letterSpacing: -0.3,
-  },
-  ruleNote: {
-    marginTop: spacing.sm,
-  },
-  trustStripInline: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    width: "100%",
-  },
-  trustStripText: {
-    flex: 1,
-    fontFamily: fonts.medium,
-    fontSize: typography.caption,
-    color: c.textSecondary,
-    lineHeight: 16,
-  },
-  figmaCouponWrap: {
-    paddingHorizontal: FIGMA.gutter,
-    marginBottom: spacing.md,
-  },
-  listContent: {
-    gap: spacing.sm},
-  cartItemCard: {
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
-    borderTopWidth: 3,
-    borderTopColor: c.primaryBorder,
-    borderRadius: radius.xxl,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    ...shadowPremium},
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: spacing.xs,
-    gap: spacing.sm},
-  info: {
-    flex: 1},
-  name: {
-    fontSize: typography.body,
-    fontFamily: fonts.semibold,
-    color: c.textPrimary},
-  meta: {
-    marginTop: 5,
-    fontSize: 13,
-    color: c.textSecondary},
-  actions: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8},
-  smallButton: {
-    backgroundColor: c.primarySoft,
-    width: 36,
-    height: 36,
-    borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center"},
-  smallButtonText: {
-    color: c.primary,
-    fontSize: 18,
-    fontFamily: fonts.bold,
-    marginTop: -1},
-  quantityPill: {
-    minWidth: 34,
-    height: 34,
-    paddingHorizontal: 10,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: c.border,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: c.surfaceMuted},
-  quantityPillText: {
-    color: c.textPrimary,
-    fontFamily: fonts.bold,
-    fontSize: typography.bodySmall},
-  emptyCard: {
-    ...customerPanel(c, shadowPremium, isDark),
-    marginBottom: spacing.md,
-    padding: spacing.xl,
-    alignItems: "center"},
-  emptyBrandLogo: {
-    marginBottom: spacing.xs},
-  emptyIconWrap: {
-    width: 64,
-    height: 64,
-    borderRadius: radius.pill,
-    backgroundColor: c.primarySoft,
-    borderWidth: 1,
-    borderColor: c.primaryBorder,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: spacing.sm},
-  emptyTitle: {
-    fontSize: typography.h3,
-    fontFamily: FONT_HEADING,
-    color: c.textPrimary,
-    textAlign: "center",
-    letterSpacing: -0.3},
-  emptyText: {
-    marginTop: spacing.sm,
-    textAlign: "center",
-    color: c.textSecondary,
-    fontSize: typography.bodySmall,
-    fontFamily: fonts.regular,
-    lineHeight: 22,
-    maxWidth: 320},
-  browseHomeBtn: {
-    marginTop: spacing.lg,
-    gap: 8,
-    backgroundColor: c.secondary,
-    borderColor: c.secondary},
-  browseHomeBtnText: {
-    color: c.onSecondary,
-    fontFamily: fonts.bold,
-    fontSize: typography.body},
-  footer: {
-    ...customerPanel(c, shadowPremium, isDark),
-    marginBottom: spacing.md,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center"},
-  footerEyebrow: {
-    fontSize: typography.overline,
-    fontFamily: fonts.semibold,
-    color: c.textMuted,
-    letterSpacing: 0.5,
-    textTransform: "uppercase",
-    marginBottom: 2},
-  summaryBox: {
-    marginBottom: spacing.md,
-    borderWidth: 1,
-    borderColor: c.primaryBorder,
-    borderTopWidth: 2,
-    borderTopColor: c.primary,
-    borderRadius: radius.xxl,
-    backgroundColor: c.primarySoft,
-    padding: spacing.lg,
-    gap: spacing.sm,
-    ...shadowPremium},
-  summaryBoxHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    marginBottom: spacing.xs,
-    paddingBottom: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: c.primaryBorder},
-  summaryBoxTitle: {
-    fontSize: typography.body,
-    fontFamily: fonts.extrabold,
-    color: c.primaryDark},
-  summaryInner: {
-    marginTop: spacing.sm,
-    gap: spacing.xs},
-  summaryRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 2},
-  summaryLabel: {
-    color: c.textSecondary,
-    fontSize: typography.bodySmall,
-    fontFamily: fonts.regular},
-  summaryValue: {
-    color: c.textPrimary,
-    fontSize: typography.bodySmall,
-    fontFamily: fonts.semibold,
-    fontVariant: ["tabular-nums"]},
-  summaryDiscountValue: {
-    color: c.success,
-    fontSize: typography.bodySmall,
-    fontFamily: fonts.bold,
-    fontVariant: ["tabular-nums"]},
-  summaryDivider: {
-    height: StyleSheet.hairlineWidth,
-    marginVertical: spacing.sm,
-    opacity: 0.85},
-  summaryRowFinal: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingTop: spacing.xs},
-  summaryFinalLabel: {
-    color: c.textPrimary,
-    fontSize: typography.body,
-    fontFamily: fonts.bold},
-  summaryFinalValue: {
-    color: c.primary,
-    fontSize: typography.h3,
-    fontFamily: fonts.extrabold,
-    fontVariant: ["tabular-nums"]},
-  addressProfileBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: c.secondaryBorder,
-    backgroundColor: c.secondarySoft},
-  addressProfileBannerIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.secondaryBorder,
-    alignItems: "center",
-    justifyContent: "center"},
-  addressProfileBannerTextCol: {
-    flex: 1,
-    minWidth: 0},
-  addressProfileBannerTitle: {
-    fontSize: typography.bodySmall,
-    fontFamily: fonts.bold,
-    color: c.textPrimary},
-  addressProfileBannerSub: {
-    marginTop: 4,
-    fontSize: typography.caption,
-    fontFamily: fonts.regular,
-    color: c.textSecondary,
-    lineHeight: 18},
-  addressProfileBannerCta: {
-    fontSize: typography.bodySmall,
-    fontFamily: fonts.extrabold,
-    color: c.secondaryDark},
-  addressBox: {
-    ...customerPanel(c, shadowPremium, isDark),
-    marginBottom: spacing.md},
-  couponBox: {
-    ...customerPanel(c, shadowPremium, isDark),
-    marginBottom: spacing.md},
-  couponRow: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: spacing.sm},
-  couponInputWrap: {
-    flex: 1,
-    minWidth: 0},
-  bannerSpacer: {
-    marginBottom: spacing.sm},
-  addressFieldGap: {
-    marginBottom: spacing.sm},
-  halfField: {
-    flex: 1,
-    minWidth: 0},
-  availableCouponsWrap: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.xs,
-    marginBottom: spacing.sm},
-  availableCouponChip: {
-    borderWidth: 1,
-    borderColor: c.primaryBorder,
-    borderRadius: radius.md,
-    backgroundColor: c.primarySoft,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 8},
-  availableCouponCode: {
-    color: c.primary,
-    fontSize: typography.caption,
-    fontFamily: fonts.extrabold},
-  availableCouponMeta: {
-    marginTop: 1,
-    color: c.textSecondary,
-    fontSize: typography.overline,
-    fontFamily: fonts.semibold},
-  noCouponText: {
-    color: c.textMuted,
-    fontSize: 11,
-    marginBottom: spacing.sm},
-  couponInput: {
-    flex: 1,
-    marginBottom: 0},
-  applyCouponBtn: {
-    backgroundColor: c.secondary,
-    borderColor: c.secondaryBorder},
-  applyCouponBtnText: {
-    color: c.onSecondary,
-    fontFamily: fonts.bold,
-    fontSize: typography.caption},
-  couponSuccessText: {
-    marginTop: spacing.xs,
-    color: c.success,
-    fontSize: typography.caption,
-    fontFamily: fonts.bold},
-  savedAddressBtn: {
-    alignSelf: "flex-start",
-    gap: 6,
-    backgroundColor: c.primarySoft,
-    borderColor: c.primaryBorder,
-    marginBottom: spacing.sm},
-  savedAddressBtnText: {
-    color: c.primary,
-    fontSize: typography.caption,
-    fontFamily: fonts.bold},
-  input: {
-    borderWidth: 1,
-    borderColor: c.border,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 10,
-    marginBottom: spacing.sm,
-    backgroundColor: c.surface,
-    fontSize: typography.bodySmall,
-    fontFamily: fonts.regular,
-    color: c.textPrimary,
-    minHeight: 44},
-  addressRow: {
-    flexDirection: "row",
-    gap: spacing.sm},
-  addressRowCompact: {
-    flexDirection: "column",
-    gap: 0},
-  halfInput: {
-    flex: 1},
-  noteInput: {
-    minHeight: 70,
-    textAlignVertical: "top"},
-  errorText: {
-    color: c.danger,
-    marginBottom: spacing.sm,
-    fontFamily: fonts.semibold,
-    fontSize: typography.caption},
-  successText: {
-    color: c.success,
-    marginBottom: spacing.sm,
-    fontFamily: fonts.semibold,
-    fontSize: typography.caption},
-  totalLabel: {
-    fontSize: typography.body,
-    color: c.textPrimary,
-    fontFamily: fonts.bold},
-  totalValue: {
-    fontSize: typography.h1,
-    color: c.primaryDark,
-    fontFamily: FONT_PRICE,
-    letterSpacing: -0.4},
-  checkoutButton: {
-    marginBottom: spacing.lg},
-  checkoutButtonDisabled: {
-    backgroundColor: c.textMuted},
-  checkoutButtonText: {
-    color: c.onPrimary,
-    fontFamily: fonts.bold,
-    fontSize: typography.body},
-  checkoutContent: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8},
-  loginPrompt: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: spacing.xl},
-  loginPromptTitle: {
-    fontSize: typography.h2,
-    fontFamily: FONT_HEADING,
-    color: c.textPrimary,
-    textAlign: "center",
-    letterSpacing: -0.35},
-  loginPromptText: {
-    marginTop: spacing.sm,
-    textAlign: "center",
-    color: c.textSecondary,
-    fontSize: typography.body,
-    fontFamily: fonts.regular,
-    lineHeight: 22,
-    marginBottom: spacing.lg},
-  peNone: {
-    pointerEvents: "none"}});
-}
+const styles = StyleSheet.create({
+  screen: { flex: 1, width: "100%", alignSelf: "center", maxWidth: layout.maxContentWidth + 96 },
+  scrollFill: { flex: 1, minHeight: 0, width: "100%" },
+});

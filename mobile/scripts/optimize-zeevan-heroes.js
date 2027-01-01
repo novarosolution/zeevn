@@ -1,6 +1,5 @@
 /**
- * Generate web-optimized WebP heroes from `assets/zeevan-*.png`.
- * Targets ~70–120 KB per slide for fast LCP (720 mobile / 960 desktop).
+ * Generate web image variants without changing the native artwork.
  */
 const fs = require("fs");
 const path = require("path");
@@ -30,13 +29,21 @@ const HERO_SOURCES = [
   { name: "zeevan-hero-web-honey-21x9.png", width: WIDE_WIDTH, quality: 74 },
 ];
 
+// Legacy slider and collection assets. The homepage uses separate farm and pantry WebPs.
+const STOREFRONT = ["ghee", "tel", "masala", "honey"].flatMap((line) => [
+  { base: `slider-phone-${line}`, width: 768, quality: 82 },
+  { base: `slider-desktop-${line}`, width: 1280, quality: 85 },
+  { base: `line-${line}-premium`, width: 480, quality: 83 },
+]);
+
 const COMMITTED_MARKERS = HERO_SOURCES.map(({ name, width }) => {
   const base = name.replace(/\.png$/i, "");
   return `${base}-web-${width}.webp`;
 });
 
 function hasCommittedOutputs() {
-  return COMMITTED_MARKERS.every((name) => fs.existsSync(path.join(assetsDir, name)));
+  return STOREFRONT.every(({ base }) => fs.existsSync(path.join(assetsDir, base + ".webp"))) &&
+    COMMITTED_MARKERS.every((name) => fs.existsSync(path.join(assetsDir, name)));
 }
 
 function isOutputFresh(inputPath, outputPath) {
@@ -90,6 +97,13 @@ async function main() {
     }
     console.error("[zeevan-heroes] sharp required. Run: npm install --include=dev");
     process.exit(1);
+  }
+
+  for (const { base, width, quality } of STOREFRONT) {
+    const input = path.join(assetsDir, base + ".jpg");
+    const output = path.join(assetsDir, base + ".webp");
+    if (isOutputFresh(input, output)) continue;
+    await sharp(input).resize({ width, withoutEnlargement: true }).webp({ quality, effort: 5 }).toFile(output);
   }
 
   for (const { name, width, quality } of HERO_SOURCES) {

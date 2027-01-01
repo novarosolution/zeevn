@@ -12,10 +12,13 @@ export default function KankregCartCouponStrip({
   onChangeText,
   onApply,
   appliedLabel,
+  busy = false,
   placeholder = CART_UI.couponPlaceholder,
 }) {
   const { colors: c, isDark } = useTheme();
   const styles = useMemo(() => createStyles(isDark, c), [isDark, c]);
+
+  const disabled = busy || !String(value || "").trim();
 
   return (
     <View style={styles.shell}>
@@ -24,26 +27,32 @@ export default function KankregCartCouponStrip({
           <Ionicons name="pricetag-outline" size={16} color={isDark ? c.primaryBright : KANKREG_PALETTE.goldDeep} />
         </View>
         <TextInput
+          accessibilityLabel="Coupon code"
+          autoCorrect={false}
+          editable={!busy}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
           placeholderTextColor={styles.placeholderColor}
           autoCapitalize="characters"
           returnKeyType="done"
-          onSubmitEditing={onApply}
+          onSubmitEditing={disabled ? undefined : onApply}
           style={styles.input}
         />
         <Pressable
+          disabled={disabled}
+          accessibilityState={{ disabled, busy }}
           onPress={onApply}
           style={({ pressed, hovered }) => [
             styles.applyBtn,
+            disabled && { opacity: 0.65 },
             Platform.OS === "web" && hovered && styles.applyBtnHover,
             pressed && styles.applyBtnPressed,
           ]}
           accessibilityRole="button"
           accessibilityLabel={CART_UI.couponApply}
         >
-          <Text style={styles.applyText}>{CART_UI.couponApply}</Text>
+          <Text style={styles.applyText}>{busy ? "Checking…" : CART_UI.couponApply}</Text>
         </Pressable>
       </View>
       {appliedLabel ? (

@@ -1,6 +1,6 @@
 import { Platform, StyleSheet } from "react-native";
 import { KANKREG_PALETTE, KANKREG_RADIUS } from "./kankregWeb";
-import { FONT_HEADING } from "./customerAlchemy";
+import { FONT_HEADING } from "./typographyRoles";
 import { HOME_SPACE } from "./homeEditorial";
 import { fonts, typography } from "./tokens";
 

@@ -27,17 +27,10 @@ function walkFiles(dir, matcher, results = []) {
   return results;
 }
 
-const SITE_URL = String(process.env.EXPO_PUBLIC_SITE_URL || "https://www.zeevan.app").replace(
+const SITE_URL = String(process.env.EXPO_PUBLIC_SITE_URL || "https://zeevan.shop").replace(
   /\/+$/,
   ""
 );
-
-/** Packaging portrait WebP (720px wide, 1672/941). */
-const LCP_PORTRAIT_WIDTH = 720;
-const LCP_PORTRAIT_HEIGHT = 1278;
-/** Wide 21:9 hero WebP (960px wide, 821/1915). */
-const LCP_WIDE_WIDTH = 960;
-const LCP_WIDE_HEIGHT = 412;
 
 function injectAfterViewport(html, tags) {
   const block = tags.filter(Boolean).join("\n");
@@ -86,7 +79,8 @@ function copyRobotsTxt() {
   const src = path.join(__dirname, "..", "public", "robots.txt");
   const dest = path.join(dist, "robots.txt");
   if (fs.existsSync(src)) {
-    fs.copyFileSync(src, dest);
+    const rules = fs.readFileSync(src, "utf8").replace(/^Sitemap:.*$/im, `Sitemap: ${SITE_URL}/sitemap.xml`);
+    fs.writeFileSync(dest, rules);
     console.log("[post-export-web] copied public/robots.txt");
   } else {
     fs.writeFileSync(
@@ -140,94 +134,44 @@ if (fs.existsSync(indexHtml)) {
     const name = tag.match(/name="([^"]+)"/)?.[1];
     const prop = tag.match(/property="([^"]+)"/)?.[1];
     const rel = tag.match(/rel="([^"]+)"/)?.[1];
-    if (name && html.includes(`name="${name}"`)) return;
+    const media = tag.match(/media="([^"]+)"/)?.[1];
+    if (media ? html.includes(`media="${media}"`) : name && html.includes(`name="${name}"`)) return;
     if (prop && html.includes(`property="${prop}"`)) return;
     if (rel && html.includes(`rel="${rel}"`)) return;
     html = html.replace("</head>", `  ${tag}\n</head>`);
   });
 
-  const heroCandidates = walkFiles(path.join(dist, "assets"), (name) =>
-    (name.includes("zeevan-ghee-packaging-portrait") ||
-      name.includes("zeevan-hero-web-21x9")) &&
-    name.endsWith(".webp") &&
-    (name.includes("-web-720.") || name.includes("-web-960.") || name.includes("-web-840.") || name.includes("-web-1200."))
-  );
-  const portraitHero = heroCandidates
-    .filter((p) => p.includes("packaging-portrait"))
-    .sort((a, b) => a.length - b.length)[0];
-  const wideHero = heroCandidates
-    .filter((p) => p.includes("hero-web-21x9"))
-    .sort((a, b) => a.length - b.length)[0];
-  const portraitHref = portraitHero ? toPublicAssetPath(dist, portraitHero) : "";
-  const wideHref = wideHero ? toPublicAssetPath(dist, wideHero) : "";
-
-  const earlyHead = [
-    portraitHref
-      ? `<link rel="preload" as="image" type="image/webp" href="${portraitHref}" fetchpriority="high" media="(max-width: 900px)" imagesizes="100vw" />`
-      : "",
-    wideHref
-      ? `<link rel="preload" as="image" type="image/webp" href="${wideHref}" fetchpriority="high" media="(min-width: 901px)" imagesizes="100vw" />`
-      : "",
-  ];
-  html = injectAfterViewport(html, earlyHead);
-
-  const preloadTags = [];
-  if (portraitHref) {
-    preloadTags.push(
-      `<link rel="preload" as="image" href="${portraitHref}" fetchpriority="high" media="(max-width: 900px)" />`
+  // Match the exact art and portrait breakpoint used by WebPremiumHero.
+  // Metro can name assets with a content hash and no original filename.
+  const images = walkFiles(path.join(dist, "assets"), (name) => name.endsWith(".webp") || !name.includes("."));
+  function heroPath(kind) {
+    const base = `farm-${kind}-ghee`;
+    const named = images.find((file) => path.basename(file).startsWith(base + "."));
+    if (named) return toPublicAssetPath(dist, named);
+    const source = path.join(__dirname, "..", "assets", base + ".webp");
+    if (!fs.existsSync(source)) return "";
+    const bytes = fs.readFileSync(source);
+    const hashed = images.find((file) =>
+      fs.statSync(file).size === bytes.length && fs.readFileSync(file).equals(bytes)
     );
+    return hashed ? toPublicAssetPath(dist, hashed) : "";
   }
-  if (wideHref) {
-    preloadTags.push(
-      `<link rel="preload" as="image" href="${wideHref}" fetchpriority="high" media="(min-width: 901px)" />`
+
+  const phone = heroPath("phone");
+  const desktop = heroPath("desktop");
+  const preloads = [[phone, "(max-width: 679px)"], [desktop, "(min-width: 680px)"]]
+    .filter(([href]) => href && !html.includes(`href="${href}"`))
+    .map(([href, media]) =>
+      `<link rel="preload" as="image" type="image/webp" href="${href}" fetchpriority="high" media="${media}" />`
     );
-  }
-  if (!preloadTags.length && heroCandidates.length) {
-    preloadTags.push(
-      `<link rel="preload" as="image" href="${toPublicAssetPath(dist, heroCandidates[0])}" fetchpriority="high" />`
-    );
-  }
-
-  const ogImageHref = wideHref || portraitHref || "";
-  if (ogImageHref && !html.includes('property="og:image"')) {
-    const ogTags = [
-      `<meta property="og:image" content="${SITE_URL}${ogImageHref}" />`,
-      `<meta name="twitter:image" content="${SITE_URL}${ogImageHref}" />`,
-    ];
-    ogTags.forEach((tag) => {
-      html = html.replace("</head>", `  ${tag}\n</head>`);
-    });
-  }
-
-  preloadTags.forEach((tag) => {
-    const href = tag.match(/href="([^"]+)"/)?.[1];
-    if (href && !html.includes(`href="${href}"`)) {
-      html = html.replace("</head>", `  ${tag}\n</head>`);
-      console.log("[post-export-web] injected LCP hero preload:", href);
-    }
-  });
-
-  if (portraitHref || wideHref) {
-    const shellStyle = `<style id="kankreg-lcp-shell-style">#kankreg-lcp-shell-wrap{position:fixed;inset:0;z-index:90;pointer-events:none!important;background:#FFFFFF;font-family:system-ui,-apple-system,sans-serif}#kankreg-lcp-shell-wrap *{pointer-events:none!important}#kankreg-lcp-shell{width:100%;height:100dvh;object-fit:contain;object-position:center top;display:block;pointer-events:none!important}</style>`;
-    const portraitDims =
-      portraitHref ? ` width="${LCP_PORTRAIT_WIDTH}" height="${LCP_PORTRAIT_HEIGHT}"` : "";
-    const wideDims = wideHref ? ` width="${LCP_WIDE_WIDTH}" height="${LCP_WIDE_HEIGHT}"` : "";
-    const shellPicture = [
-      '<picture id="kankreg-lcp-shell-wrap">',
-      portraitHref
-        ? `  <source media="(max-width: 900px)" srcset="${portraitHref}" type="image/webp" />`
-        : "",
-      `  <img id="kankreg-lcp-shell" src="${wideHref || portraitHref}" alt="Zeevan premium A2 ghee"${wideHref ? wideDims : portraitDims} decoding="sync" fetchpriority="high" sizes="100vw" />`,
-      "</picture>",
-    ]
-      .filter(Boolean)
-      .join("\n");
-    if (!html.includes("kankreg-lcp-shell")) {
-      html = html.replace(/<body([^>]*)>/, `<body$1>\n${shellStyle}\n${shellPicture}`);
-      const shellDismiss = `<script>(function(){function h(){var w=document.getElementById("kankreg-lcp-shell-wrap");if(w)w.style.display="none";}window.addEventListener("load",h);setTimeout(h,6000);["click","touchstart","keydown"].forEach(function(e){document.addEventListener(e,h,{once:true,capture:true});});})();</script>`;
-      html = html.replace("</body>", `${shellDismiss}\n</body>`);
-      console.log("[post-export-web] injected LCP shell");
-    }
+  html = injectAfterViewport(html, preloads);
+  const shareImage = desktop || phone;
+  if (shareImage && !html.includes('property="og:image"')) {
+    html = html.replace("</head>", [
+      `  <meta property="og:image" content="${SITE_URL}${shareImage}" />`,
+      `  <meta name="twitter:image" content="${SITE_URL}${shareImage}" />`,
+      "</head>",
+    ].join("\n"));
   }
 
   if (!html.includes('lang="en"')) {
@@ -256,6 +200,7 @@ function copyFavicon() {
   let html = fs.readFileSync(indexHtml, "utf8");
   const version = String(fs.statSync(src).mtimeMs);
   const tags = `<link rel="icon" type="image/png" href="/favicon.png?v=${version}" />\n    <link rel="apple-touch-icon" href="/favicon.png?v=${version}" />`;
+  html = html.replace(/<link rel="apple-touch-icon"[^>]*>\s*/gi, "");
   if (/<link rel="icon"[^>]*>/i.test(html)) {
     html = html.replace(/<link rel="icon"[^>]*>/i, tags);
   } else {

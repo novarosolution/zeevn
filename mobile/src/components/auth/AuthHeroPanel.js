@@ -23,7 +23,7 @@ export default function AuthHeroPanel({
   const title =
     artTitle || (isLogin ? AUTH_UI.loginHeroTitle : AUTH_UI.registerHeroTitle);
   const subtitle =
-    artSubtitle || (isLogin ? AUTH_UI.loginSubtitle : AUTH_UI.registerSubtitle);
+    artSubtitle ?? (isLogin ? AUTH_UI.loginSubtitle : AUTH_UI.registerSubtitle);
   const perks = isLogin ? AUTH_UI.loginPerks : AUTH_UI.registerPerks;
   const onDark = variant === "onDark";
 

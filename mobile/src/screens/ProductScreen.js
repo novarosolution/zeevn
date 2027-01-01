@@ -1,14 +1,13 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Platform, StyleSheet } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import { contentIn } from "../theme/motion";
 import KankregScrollPage from "../components/kankreg/KankregScrollPage";
 
 import CustomerScreenShell from "../components/CustomerScreenShell";
 import BottomNavBar from "../components/BottomNavBar";
 import { getProductById, getProductReviews, getProducts, submitProductReview } from "../services/productService";
-import useReducedMotion from "../hooks/useReducedMotion";
 import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
@@ -20,6 +19,7 @@ import {
 import { fonts, layout, lineHeight, radius, semanticRadius, spacing, typography } from "../theme/tokens";
 import { platformShadow } from "../theme/shadowPlatform";
 import { getImageUriCandidates, getProductHeroImageUri, prefetchProductGalleryImages } from "../utils/image";
+import { updateWebRouteSeo } from "../utils/webSeo";
 import { matchesShelfProduct } from "../utils/shelfMatch";
 import { productToCartLine } from "../utils/productCart";
 import { ALCHEMY } from "../theme/customerAlchemy";
@@ -33,7 +33,6 @@ import {
   isProductOutOfStock,
   isProductPurchasable,
 } from "../utils/productAvailability";
-import PremiumEmptyState from "../components/ui/PremiumEmptyState";
 import KankregBuyBar from "../components/kankreg/KankregBuyBar";
 import WebProductView from "../components/kankreg/WebProductView";
 import { ProductPageSkeleton } from "../components/loading";
@@ -41,12 +40,12 @@ import { useKankregLayout } from "../theme/kankregBreakpoints";
 import { StoreProduct, StoreProductNotFound, StoreProductSkeleton } from "../components/store/entry";
 
 export default function ProductScreen({ route, navigation }) {
-  const { productId } = route.params ?? {};
+  const { productId, pack } = route.params ?? {};
   const { colors: c, shadowPremium, isDark } = useTheme();
   const styles = useMemo(() => createProductStyles(c, shadowPremium, isDark), [c, shadowPremium, isDark]);
   const { addToCart, removeFromCart, getItemQuantity } = useCart();
   const { isAuthenticated, token } = useAuth();
-  const { width, useProductSplit } = useKankregLayout();
+  const { useProductSplit } = useKankregLayout();
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -59,72 +58,91 @@ export default function ProductScreen({ route, navigation }) {
   const [reviewBusy, setReviewBusy] = useState(false);
   const [reviewSuccess, setReviewSuccess] = useState("");
   const [catalog, setCatalog] = useState([]);
-  const reducedMotion = useReducedMotion();
-  const heroFade = useSharedValue(1);
+  const [inlineActionsVisible, setInlineActionsVisible] = useState(false);
 
-  const loadProduct = useCallback(
-    async ({ fresh = false, silent = false } = {}) => {
-      try {
-        if (!silent) {
-          setLoading(true);
-          setError("");
-        }
-        let item = null;
-        let resolvedId = productId;
-        if (productId) {
-          item = await getProductById(productId, { fresh });
-        } else {
-          const list = await getProducts().catch(() => []);
-          item = Array.isArray(list) && list.length ? list[0] : null;
-          resolvedId = item?.id;
-        }
-        if (!item) {
-          setError(PRODUCT_SCREEN.loadErrorFallback);
-          return;
-        }
-        setProduct(item);
-        if (Platform.OS === "web" && resolvedId && typeof globalThis.sessionStorage !== "undefined") {
-          globalThis.sessionStorage.setItem("kankreg:lastProductId", String(resolvedId));
-        }
-        try {
-          const reviewPayload = await getProductReviews(resolvedId);
-          setReviews(reviewPayload.reviews || []);
-        } catch {
-          setReviews([]);
-        }
-        setSelectedImage((current) => current || item?.image || "");
-        const vars = Array.isArray(item?.variants) ? item.variants : [];
-        setSelectedVariantLabel((current) => current || (vars[0]?.label ? String(vars[0].label) : ""));
-      } catch (err) {
-        setError(err.message || PRODUCT_SCREEN.loadErrorFallback);
-      } finally {
-        if (!silent) setLoading(false);
+  const loadedId = useRef(null);
+  const loadedPack = useRef(null);
+  const reviewVersion = useRef(0);
+
+  // Refresh once per focus. The returned product is a new object on every
+  // request, so it must not be a dependency of the focus effect.
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      const changed = loadedId.current !== productId;
+      if (changed) {
+        setLoading(true);
+        setProduct(null);
+        setReviews([]);
+        setReviewRating(0);
+        setReviewComment("");
+        setReviewSuccess("");
       }
-    },
-    [productId]
-  );
+      setError("");
 
-  useEffect(() => {
-    loadProduct({ fresh: true });
-  }, [loadProduct]);
+      async function load() {
+        try {
+          const item = productId
+            ? await getProductById(productId, { fresh: true })
+            : getShopCatalogProducts(await getProducts())[0];
+          if (!active) return;
+          if (!item || item.isPublished === false) {
+            setProduct(null);
+            loadedId.current = null;
+            setError(PRODUCT_SCREEN.loadErrorFallback);
+            return;
+          }
+          loadedId.current = productId;
+          setProduct(item);
+          setSelectedImage((previous) =>
+            !changed && item.images?.includes(previous) ? previous : item.image || ""
+          );
+          const packChanged = changed || loadedPack.current !== pack;
+          loadedPack.current = pack;
+          setSelectedVariantLabel((previous) => {
+            const preference = packChanged ? pack : previous;
+            return item.variants?.find(variant => variant.label === preference)?.label || item.variants?.[0]?.label || "";
+          });
+          if (Platform.OS === "web") {
+            try {
+              globalThis.sessionStorage?.setItem("kankreg:lastProductId", String(item.id));
+            } catch {
+              // Private browsing can disable session storage.
+            }
+          }
+          const version = ++reviewVersion.current;
+          if (item.isLocalDemo) return;
+          getProductReviews(item.id)
+            .then((payload) => {
+              if (active && version === reviewVersion.current) setReviews(payload.reviews || []);
+            })
+            .catch(() => {});
+        } catch (err) {
+          if (active) setError(err.message || PRODUCT_SCREEN.loadErrorFallback);
+        } finally {
+          if (active) setLoading(false);
+        }
+      }
+
+      load();
+      return () => { active = false; };
+    }, [productId, pack])
+  );
 
   useFocusEffect(
     useCallback(() => {
-      if (!productId) return undefined;
-      loadProduct({ fresh: true, silent: Boolean(product) });
-      return undefined;
-    }, [productId, loadProduct, product])
+      if (Platform.OS === "web" && product?.id && (!productId || product.id === productId)) {
+        updateWebRouteSeo("Product", { productId: product.id, productName: product.name });
+      }
+    }, [productId, product?.id, product?.name])
   );
-
-  // Reveal motion now lives on `SectionReveal` blocks below; this effect was a bespoke
-  // GSAP intro that is replaced by the unified motion primitives.
 
   /** Prefer `images[]`; always include primary `image` so gallery + hero URLs stay in sync. */
   const galleryImages = useMemo(() => {
     const imgs = Array.isArray(product?.images) ? product.images.map((u) => String(u || "").trim()).filter(Boolean) : [];
     const primary = product?.image ? String(product.image).trim() : "";
     if (primary && !imgs.includes(primary)) imgs.unshift(primary);
-    return imgs;
+    return [...new Set(imgs)];
   }, [product]);
   const selectedImageUris = useMemo(
     () => getImageUriCandidates(selectedImage || product?.image, { width: 840, quality: "auto:good" }),
@@ -152,28 +170,13 @@ export default function ProductScreen({ route, navigation }) {
       .catch(() => setCatalog([]));
   }, [product?.id]);
 
-  useEffect(() => {
-    if (reducedMotion) {
-      heroFade.value = 1;
-      return;
-    }
-    heroFade.value = 0.65;
-    heroFade.value = withTiming(1, { duration: 260 });
-  }, [selectedVariantLabel, selectedImage, reducedMotion, heroFade]);
-
-  const heroFadeStyle = useAnimatedStyle(() => ({ opacity: heroFade.value }));
-
   const relatedProducts = useMemo(() => {
     if (!product?.id) return [];
     const cat = String(product.category || "").trim().toLowerCase();
     if (!cat) return [];
-    return getShopCatalogProducts(catalog)
-      .filter(
-        (p) =>
-          p.id !== product.id &&
-          String(p.category || "").trim().toLowerCase() === cat
-      )
-      .slice(0, 4);
+    const others = getShopCatalogProducts(catalog).filter((p) => p.id !== product.id);
+    const sameCategory = others.filter((p) => String(p.category || "").trim().toLowerCase() === cat);
+    return (Platform.OS === "web" && !sameCategory.length ? others : sameCategory).slice(0, 4);
   }, [catalog, product]);
 
   const shelfMatch = useMemo(
@@ -185,15 +188,6 @@ export default function ProductScreen({ route, navigation }) {
     () => (product ? productToCartLine(product, selectedVariantLabel) : null),
     [product, selectedVariantLabel]
   );
-
-  const heroImageHeight = useMemo(() => {
-    if (Platform.OS === "web") {
-      if (width >= 1080) return Math.min(420, Math.round(width * 0.34));
-      if (width >= 768) return Math.min(360, Math.round(width * 0.42));
-      return Math.min(300, Math.max(240, Math.round(width * 0.52)));
-    }
-    return Math.min(320, Math.max(220, Math.round(width * 0.55)));
-  }, [width]);
 
   if (loading && Platform.OS !== "web") {
     return <StoreProductSkeleton navigation={navigation} />;
@@ -213,18 +207,15 @@ export default function ProductScreen({ route, navigation }) {
   }
 
   if (!product) {
+    const StorePagePanel = require("../components/kankreg/StorePagePanel.web").default;
     return (
       <CustomerScreenShell style={styles.screen}>
-        <View style={styles.centered}>
-          <PremiumEmptyState
-            iconName="alert-circle-outline"
-            title={PRODUCT_SCREEN.notFoundTitle}
-            description={error || PRODUCT_SCREEN.notFoundDescriptionFallback}
-            ctaLabel={PRODUCT_SCREEN.backToHomeCta}
-            ctaIconLeft="arrow-back-outline"
-            onCtaPress={() => navigation.navigate("Home")}
-          />
-        </View>
+        <KankregScrollPage scrollVariant="inner">
+          <StorePagePanel kind="shop" navigation={navigation} icon="search-outline" label="Shop"
+            title="This product is unavailable"
+            description="We couldn’t open this item. Browse the shop to see what’s available today."
+            actions={[{ name: "Shop", text: "Browse shop" }, { name: "Home", text: "Back to home" }]} />
+        </KankregScrollPage>
       </CustomerScreenShell>
     );
   }
@@ -240,6 +231,11 @@ export default function ProductScreen({ route, navigation }) {
   };
 
   const handleBuyNow = () => {
+    if (Platform.OS === "web" && (quantity > 0 || product.isLocalDemo)) {
+      if (!quantity) handleAddToCart();
+      navigation.navigate("Cart");
+      return;
+    }
     handleAddToCart();
     if (isAuthenticated) navigation.navigate("Checkout");
     else navigation.navigate("Cart");
@@ -261,7 +257,7 @@ export default function ProductScreen({ route, navigation }) {
       : ratingAvg;
   const reviewCountDisplay = Math.max(liveReviewCount, (reviews || []).length);
   const mrp = product.mrp != null ? Number(product.mrp) : null;
-  const showMrp = mrp != null && mrp > displayPrice;
+  const showMrp = mrp != null && mrp > displayPrice && (Platform.OS !== "web" || variants.length < 2);
   const offPct =
     showMrp && mrp > 0 ? Math.max(0, Math.round((1 - Number(displayPrice) / mrp) * 100)) : null;
   /** Stacked product layout — matches HTML `.mbar` (always visible below 980px). */
@@ -285,6 +281,7 @@ export default function ProductScreen({ route, navigation }) {
       const payload = await submitProductReview(token, product.id, {
         rating: reviewRating,
         comment: reviewComment});
+      reviewVersion.current += 1;
       setReviews(payload.reviews || []);
       setReviewComment("");
       setReviewRating(0);
@@ -324,7 +321,7 @@ export default function ProductScreen({ route, navigation }) {
         liveRatingAvg={liveRatingAvg}
         reviewCountDisplay={reviewCountDisplay}
         isOutOfStock={isOutOfStock}
-        soldTag={atCounter ? "Available at the shop counter" : undefined}
+          soldTag={atCounter ? "Available at the shop counter" : undefined}
         isComingSoon={isComingSoon}
         comingSoonNote={comingSoonNote}
         quantity={quantity}
@@ -361,14 +358,13 @@ export default function ProductScreen({ route, navigation }) {
         <WebProductView
           product={product}
           navigation={navigation}
+          onActionsVisible={setInlineActionsVisible}
           heroImageUri={selectedImageUri}
           imageFailed={imageFailed}
           onHeroImageError={() => setImageCandidateIndex((index) => index + 1)}
           galleryImages={galleryImages}
           selectedImage={selectedImage}
           onSelectImage={setSelectedImage}
-          heroFadeStyle={heroFadeStyle}
-          heroImageHeight={heroImageHeight}
           variants={variants}
           selectedVariantLabel={selectedVariantLabel}
           onSelectVariant={setSelectedVariantLabel}
@@ -386,7 +382,6 @@ export default function ProductScreen({ route, navigation }) {
           onAddToCart={handleAddToCart}
           onRemoveFromCart={handleRemoveFromCart}
           onBuyNow={handleBuyNow}
-          stickyBarVisible={stickyBarVisible}
           relatedProducts={relatedProducts}
           getItemQuantity={getItemQuantity}
           onAddRelated={(item) => addToCart(productToCartLine(item))}
@@ -403,11 +398,13 @@ export default function ProductScreen({ route, navigation }) {
           isAuthenticated={isAuthenticated}
           shelfMatch={shelfMatch}
         />
-</KankregScrollPage>
+      </KankregScrollPage>
       <KankregBuyBar
-        visible={stickyBarVisible}
+        visible={stickyBarVisible && !inlineActionsVisible}
         productName={product.name}
+        pack={selectedVariantLabel || product.unit}
         price={displayPrice}
+        inCartLabel="View bag"
         quantity={quantity}
         onAddToCart={handleAddToCart}
         onRemoveFromCart={handleRemoveFromCart}

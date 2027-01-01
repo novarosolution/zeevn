@@ -28,6 +28,9 @@ export default function KankregCartRow({
   const qty = Math.max(1, Number(item?.quantity) || 1);
   const lineTotal = unitPrice * qty;
   const variant = String(item?.variantLabel || item?.unit || "").trim();
+  const name = String(item?.name || "");
+  const suffix = " — " + variant;
+  const displayName = variant && name.endsWith(suffix) ? name.slice(0, -suffix.length) : name;
   const imageUri = item?.image ? String(item.image) : "";
   const thumbPreview = getProductThumbImageUri(imageUri);
   const inkIcon = isDark ? "rgba(250,248,244,0.75)" : ZEEVAN_GREEN.deep;
@@ -53,7 +56,7 @@ export default function KankregCartRow({
         <View style={styles.body}>
           <View style={styles.titleRow}>
             <Text style={styles.name} numberOfLines={2}>
-              {item?.name}
+              {displayName}
             </Text>
             <Text style={styles.lineTotal}>{formatINR(lineTotal)}</Text>
           </View>
@@ -76,7 +79,8 @@ export default function KankregCartRow({
             onPress={onDecrease}
             style={({ pressed }) => [styles.qtyBtn, pressed && styles.qtyBtnPressed]}
             hitSlop={8}
-            accessibilityLabel="Decrease quantity"
+            accessibilityRole="button"
+            accessibilityLabel={"Decrease quantity for " + name}
           >
             <Ionicons name="remove" size={16} color={inkIcon} />
           </Pressable>
@@ -85,7 +89,8 @@ export default function KankregCartRow({
             onPress={onIncrease}
             style={({ pressed }) => [styles.qtyBtn, pressed && styles.qtyBtnPressed]}
             hitSlop={8}
-            accessibilityLabel="Increase quantity"
+            accessibilityRole="button"
+            accessibilityLabel={"Increase quantity for " + name}
           >
             <Ionicons name="add" size={16} color={inkIcon} />
           </Pressable>
@@ -95,7 +100,8 @@ export default function KankregCartRow({
             onPress={onRemove}
             style={({ pressed }) => [styles.removeBtn, pressed && { opacity: 0.65 }]}
             hitSlop={8}
-            accessibilityLabel={CART_UI.removeItem}
+            accessibilityRole="button"
+            accessibilityLabel={CART_UI.removeItem + " " + name}
           >
             <Text style={styles.removeText}>{CART_UI.removeItem}</Text>
           </Pressable>
@@ -175,13 +181,16 @@ function createStyles(c, isDark) {
     },
     titleRow: {
       flexDirection: "row",
+      flexWrap: "wrap",
       alignItems: "flex-start",
       justifyContent: "space-between",
       gap: 12,
       width: "100%",
     },
     name: {
-      flex: 1,
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 122,
       minWidth: 0,
       fontFamily: FONT_HEADING,
       fontSize: 16,
@@ -200,13 +209,13 @@ function createStyles(c, isDark) {
     },
     variantText: {
       fontFamily: fonts.semibold,
-      fontSize: 11,
+      fontSize: 13,
       color: isDark ? c.textSecondary : KANKREG_PALETTE.inkSoft,
       letterSpacing: 0.2,
     },
     unitHint: {
       fontFamily: fonts.regular,
-      fontSize: 12,
+      fontSize: 13,
       color: isDark ? c.textMuted : KANKREG_PALETTE.inkFaint,
     },
     actionsRow: {
@@ -227,8 +236,8 @@ function createStyles(c, isDark) {
       backgroundColor: isDark ? "rgba(255,255,255,0.04)" : ZEEVAN_GREEN.soft,
     },
     qtyBtn: {
-      width: 34,
-      height: 34,
+      width: 42,
+      height: 42,
       borderRadius: 10,
       backgroundColor: isDark ? "rgba(255,255,255,0.08)" : KANKREG_PALETTE.card,
       borderWidth: StyleSheet.hairlineWidth,
@@ -249,7 +258,8 @@ function createStyles(c, isDark) {
       color: isDark ? c.textPrimary : KANKREG_PALETTE.ink,
     },
     removeBtn: {
-      paddingVertical: 8,
+      minHeight: 44,
+      justifyContent: "center",
       paddingHorizontal: 4,
     },
     removeText: {

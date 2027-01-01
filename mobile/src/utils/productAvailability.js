@@ -1,6 +1,6 @@
 /** Catalog availability & visibility — single source of truth for home, shop, and PDP. */
 
-import { parseCatalogBoolean } from "./catalogBoolean";
+import { parseCatalogBoolean } from "./catalogBoolean.js";
 
 export function isProductPublished(product) {
   return product?.isPublished !== false;

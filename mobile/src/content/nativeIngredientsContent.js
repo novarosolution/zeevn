@@ -1,33 +1,40 @@
-/**
- * Home “Native Ingredients” value panels — web atelier section.
- */
 export const NATIVE_INGREDIENTS_SECTION = {
-  title: "Native ingredients. No substitutes.",
+  title: "Inside the Zeevan pantry",
   cards: [
     {
       key: "geography",
-      title: "Native lands, right seasons",
-      body: "Every source chosen for place, climate, and care — not convenience.",
+      title: "Place and season",
+      body: "Soil, rainfall and harvest time all shape flavour. We look for crops suited to the regions where they grow, including rain-fed seeds for our oils.",
+      tip: "Taste a new batch before seasoning. Even a familiar spice can smell stronger after a fresh harvest.",
       image: require("../../assets/values-geography.jpg"),
     },
     {
-      key: "flavour",
-      title: "Flavour over yield",
-      body: "Not the cheapest. Not the highest yield. Only taste, nutrition, and soul.",
+      key: "ghee",
+      title: "Bilona ghee",
+      body: "We set milk from desi cows into curd, churn it to separate the butter and heat the butter gently until the ghee turns golden.",
+      tip: "Brush a little on rotli as it comes off the tawa, or melt a spoonful over hot khichdi.",
+      image: require("../../assets/why-tradition-premium.jpg"),
+    },
+    {
+      key: "tel",
+      title: "Cold-pressed oil",
+      body: "Pressing releases the oil from the seeds. The seed you choose makes a difference to the aroma of a tadka.",
+      tip: "Try groundnut oil for poha. For a sharper flavour, use mustard oil with potatoes or greens.",
+      image: require("../../assets/pantry-tel.webp"),
+    },
+    {
+      key: "masala",
+      title: "Whole spices",
+      body: "Whole spices hold their aroma until they’re ground. We grind in small batches to keep that fragrance in the masala.",
+      tip: "Lower the flame before adding ground spices. A splash of water helps the masala coat the vegetables.",
       image: require("../../assets/values-flavour.jpg"),
     },
     {
-      key: "purity",
-      title: "Impurities out",
-      body: "Only the best milk and purest craft make the cut.",
-      image: require("../../assets/values-purity.jpg"),
-    },
-    {
-      key: "desi",
-      title: "A2 desi & rain-fed",
-      body: "Desi cow milk and rain-fed seeds — local ingredients, nothing lesser.",
-      image: require("../../assets/values-desi.jpg"),
+      key: "honey",
+      title: "Haldar honey",
+      body: "Haldar is the Gujarati word for turmeric. Its earthy flavour balances the sweetness of honey.",
+      tip: "Swirl a teaspoon through a bowl of plain dahi. Add sliced banana and toasted almonds for crunch.",
+      image: require("../../assets/pantry-honey.webp"),
     },
   ],
-  background: require("../../assets/native-ingredients-bg-premium.jpg"),
 };

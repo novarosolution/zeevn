@@ -1,3 +1,5 @@
+import { StoreLink } from "./StoreLink";
+import { signInParams, webHref } from "../../navigation/webPaths";
 import React, { useState } from "react";
 import { Image, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -23,51 +25,31 @@ const FOOTER_BG = require("../../../assets/footer-bg-heritage-final.jpg");
 
 function FooterColumn({ column, handleLink, accordion }) {
   const [open, setOpen] = useState(false);
-  if (!accordion) {
+  const links = column.links.map((link) => {
+    const text = <Text style={[styles.linkText, !link.route && styles.linkMuted]}>{link.label}</Text>;
+    if (Platform.OS === "web" && link.route) {
+      return (
+        <StoreLink key={link.label} href={webHref(link.route, link.params)} onNavigate={() => handleLink(link)}
+          style={{ display: "flex", alignItems: "center", minHeight: accordion ? 44 : 34, textDecoration: "none" }}>
+          {text}
+        </StoreLink>
+      );
+    }
     return (
-      <View style={[styles.col, { minWidth: 140 }]}>
-        <Text style={styles.colTitle}>{column.title}</Text>
-        {column.links.map((link) => (
-          <Pressable
-            key={link.label}
-            onPress={() => handleLink(link)}
-            disabled={!link.route}
-            style={({ hovered, pressed }) => [
-              styles.link,
-              link.route && hovered && styles.linkHover,
-              pressed && link.route && { opacity: 0.75 },
-            ]}
-          >
-            <Text style={[styles.linkText, !link.route && styles.linkMuted]}>{link.label}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <Pressable key={link.label} onPress={() => handleLink(link)} disabled={!link.route}
+        style={({ pressed }) => [styles.link, pressed && { opacity: 0.75 }]}>{text}</Pressable>
     );
-  }
-
+  });
   return (
-    <View style={styles.accordionCol}>
-      <Pressable
-        onPress={() => setOpen((v) => !v)}
-        style={({ pressed }) => [styles.accordionHead, pressed && { opacity: 0.85 }]}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-      >
-        <Text style={styles.colTitle}>{column.title}</Text>
-        <Ionicons name={open ? "chevron-up" : "chevron-down"} size={16} color={KANKREG_CHROME.footerAccent} />
-      </Pressable>
-      {open
-        ? column.links.map((link) => (
-            <Pressable
-              key={link.label}
-              onPress={() => handleLink(link)}
-              disabled={!link.route}
-              style={({ pressed }) => [styles.link, pressed && link.route && { opacity: 0.75 }]}
-            >
-              <Text style={[styles.linkText, !link.route && styles.linkMuted]}>{link.label}</Text>
-            </Pressable>
-          ))
-        : null}
+    <View style={accordion ? styles.accordionCol : [styles.col, { minWidth: 140 }]}>
+      {accordion ? (
+        <Pressable onPress={() => setOpen((v) => !v)} style={styles.accordionHead}
+          accessibilityRole="button" accessibilityState={{ expanded: open }}>
+          <Text style={styles.colTitle}>{column.title}</Text>
+          <Ionicons name={open ? "chevron-up" : "chevron-down"} size={16} color={KANKREG_CHROME.footerAccent} />
+        </Pressable>
+      ) : <Text style={styles.colTitle}>{column.title}</Text>}
+      {(!accordion || open) && links}
     </View>
   );
 }
@@ -82,7 +64,7 @@ export default function KankregSiteFooter() {
   const handleLink = (link) => {
     if (!link.route) return;
     if (link.requiresAuth && !isAuthenticated) {
-      navigation.navigate("Login");
+      navigation.navigate("Login", signInParams(link.route, link.params));
       return;
     }
     navigation.navigate(link.route, link.params);
@@ -123,7 +105,7 @@ export default function KankregSiteFooter() {
           <View style={[styles.brandCol, { width: phone || footerCols < 4 ? "100%" : "38%", minWidth: 220 }]}>
             <BrandLogo height={BRAND_LOGO_SIZE.footerCompact} variant="onDark" glow={false} />
             <Text style={styles.tagline}>{KANKREG_FOOTER_TAGLINE}</Text>
-            <Pressable onPress={openEmail} style={({ pressed }) => [styles.emailRow, pressed && { opacity: 0.8 }]}>
+            <Pressable accessibilityRole="link" accessibilityLabel={"Email " + SUPPORT_EMAIL_DISPLAY} onPress={openEmail} style={({ pressed }) => [styles.emailRow, pressed && { opacity: 0.8 }]}>
               <Ionicons name="mail-outline" size={icon.xs} color={KANKREG_CHROME.footerAccent} />
               <Text style={styles.emailText}>{SUPPORT_EMAIL_DISPLAY}</Text>
             </Pressable>

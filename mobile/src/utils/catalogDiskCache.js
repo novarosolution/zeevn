@@ -31,13 +31,15 @@ export async function readCatalogDiskCache() {
   }
 }
 
-export async function writeCatalogDiskCache({ products, homeView }) {
-  if (!Array.isArray(products) || !products.length) return;
+export async function writeCatalogDiskCache({ products, homeView, savedAt = Date.now() }) {
+  // null means the catalog is still loading. A successful empty list retires the old catalog.
+  if (!Array.isArray(products)) return;
+  if (!products.length) return clearCatalogDiskCache();
   try {
     await AsyncStorage.multiSet([
       [PRODUCTS_KEY, JSON.stringify(products)],
       [HOME_VIEW_KEY, JSON.stringify(homeView || null)],
-      [CATALOG_TS_KEY, String(Date.now())],
+      [CATALOG_TS_KEY, String(savedAt)],
     ]);
   } catch {
     // ignore quota / parse errors

@@ -3,7 +3,7 @@ import { Image, Platform, StyleSheet, Text, View } from "react-native";
 import { QUALITY_ASSURANCE_SECTION } from "../../content/qualityAssuranceContent";
 import { WEB_HOME_PREMIUM } from "../../content/webHomeContent";
 import { useKankregLayout } from "../../theme/kankregBreakpoints";
-import { WP } from "../../theme/webPremium";
+import { WP, webHomeGutter } from "../../theme/webPremium";
 import { FONT_HEADING } from "../../theme/typographyRoles";
 import { fonts, spacing } from "../../theme/tokens";
 import { injectWebCssOnce } from "../../utils/injectWebCssOnce";
@@ -20,7 +20,7 @@ const BG_CLASS = "zeevan-quality-bg";
 injectWebCssOnce(
   CARD_CSS_ID,
   `.${BG_CLASS} {
-  animation: zeevan-quality-bg-drift 28s ease-in-out infinite alternate;
+  animation: zeevan-quality-bg-drift 4.5s ease-out both;
 }
 .${CARD_CLASS} {
   transition: transform 0.55s ${WP.ease}, box-shadow 0.55s ease, border-color 0.35s ease;
@@ -51,15 +51,11 @@ injectWebCssOnce(
   from { opacity: 0; transform: translateY(18px) scale(0.97); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
-@keyframes zeevan-quality-phone-glow {
-  0%, 100% { box-shadow: 0 16px 36px -20px rgba(0, 0, 0, 0.55); }
-  50% { box-shadow: 0 22px 44px -16px rgba(221, 174, 98, 0.45); }
-}
 .zeevan-quality-phone-card {
   animation: zeevan-quality-phone-in 0.65s ${WP.ease} both;
 }
 .${ACTIVE_CLASS} {
-  animation: zeevan-quality-phone-in 0.65s ${WP.ease} both, zeevan-quality-phone-glow 2.8s ease-in-out infinite;
+  box-shadow: 0 18px 36px -20px rgba(0,0,0,.45);
   border-color: rgba(241, 212, 147, 0.42) !important;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -106,7 +102,8 @@ function QualityPanel({ card, mobile, active, delayMs = 0 }) {
 
 /** Quality band — premium photo panels over a generated dark atmospheric background. */
 export default function WebQualityAssuranceSection() {
-  const { isMobileWeb, pageGutterClamp } = useKankregLayout();
+  const { isMobileWeb, width } = useKankregLayout();
+  const homeGutter = webHomeGutter(width);
   const copy = QUALITY_ASSURANCE_SECTION;
 
   return (
@@ -126,10 +123,10 @@ export default function WebQualityAssuranceSection() {
         />
         <View style={styles.bgScrim} pointerEvents="none" />
 
-        <View style={[styles.inner, { paddingHorizontal: isMobileWeb ? 0 : pageGutterClamp }]}>
-          <View style={{ paddingHorizontal: isMobileWeb ? pageGutterClamp : 0 }}>
+        <View style={[styles.inner, { paddingHorizontal: isMobileWeb ? 0 : homeGutter }]}>
+          <View style={{ paddingHorizontal: isMobileWeb ? homeGutter : 0 }}>
             {isMobileWeb ? (
-              <Text style={styles.titleMobile}>{copy.title}</Text>
+              <Text accessibilityRole="header" aria-level={2} style={styles.titleMobile}>{copy.title}</Text>
             ) : (
               <WebSectionHead align="center" onDark eyebrow={WEB_HOME_PREMIUM.quality.eyebrow} title={copy.title} />
             )}
@@ -139,8 +136,6 @@ export default function WebQualityAssuranceSection() {
             <WebPhoneSnapCarousel
               items={copy.cards}
               keyExtractor={(c) => c.key}
-              dotColor={WP.gold.bright}
-              dotMuted="rgba(250,248,244,0.28)"
               renderItem={(card, { index, active }) => (
                 <QualityPanel card={card} mobile active={active} delayMs={index * 90} />
               )}
@@ -165,7 +160,7 @@ const styles = StyleSheet.create({
   shell: {
     position: "relative",
     overflow: "hidden",
-    paddingVertical: 96,
+    paddingVertical: 64,
     alignSelf: "center",
     backgroundColor: "#12180F",
     ...Platform.select({
@@ -196,9 +191,9 @@ const styles = StyleSheet.create({
   },
   inner: {
     width: "100%",
-    maxWidth: 1280,
+    maxWidth: 1360,
     alignSelf: "center",
-    gap: 48,
+    gap: 32,
     zIndex: 1,
   },
   titleMobile: {
@@ -221,7 +216,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     aspectRatio: 0.72,
-    minHeight: 420,
+    minHeight: 340,
     borderRadius: 22,
     overflow: "hidden",
     position: "relative",
@@ -240,8 +235,8 @@ const styles = StyleSheet.create({
   panelMobile: {
     flex: 0,
     width: "100%",
-    minHeight: 380,
-    height: 380,
+    minHeight: 340,
+    height: 340,
     aspectRatio: undefined,
     borderRadius: 18,
   },

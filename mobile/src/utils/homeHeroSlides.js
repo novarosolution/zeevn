@@ -59,7 +59,7 @@ export function buildProductHeroSlides(products = [], max) {
   return slides;
 }
 
-/** Web home hero — packaging always first, then admin → products → brand defaults. */
+/** Web home hero — packaging first, then admin slides or brand defaults. */
 export function resolveWebHomeHeroSlides({
   heroSlides = [],
   products = [],
@@ -68,7 +68,7 @@ export function resolveWebHomeHeroSlides({
   if (HOME_SCREEN_UI.web?.showWebHero === false) return [];
 
   const max = HOME_SCREEN_UI.heroSlider?.maxProductSlides ?? 4;
-  /** Desktop web: 16:9. Phone web: 3:4 portrait posters (same art as native). */
+  // The compact layout uses a closer crop of each product.
   const portrait = Boolean(isMobileWeb);
 
   const admin = imagesOnly(getActiveHeroSlides(heroSlides));

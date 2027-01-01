@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <title>%WEB_TITLE%</title>
+    <style id="expo-reset">
+      html, body, #root { height: 100%; margin: 0; }
+      body { overflow: hidden; }
+      #root { display: flex; flex: 1; }
+    </style>
+    <style id="zeevan-startup">
+      #zv-start {
+        position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center;
+        background: radial-gradient(ellipse at 50% 42%, #fffefb 18%, #faf4e7);
+        color: #193b29; font: 500 15px/1.4 system-ui, sans-serif;
+        transition: opacity .28s ease;
+      }
+      #zv-start[data-ready] { opacity: 0; pointer-events: none; }
+      .zv-start-brand { position: relative; width: clamp(164px, 43vw, 222px); }
+      .zv-start-mark { aspect-ratio: 5/1; overflow: hidden; }
+      .zv-start-mark img {
+        display: block; width: 121%; height: auto; transform: translateY(-26.5%);
+        filter: brightness(0) saturate(100%) invert(18%) sepia(12%) saturate(1645%) hue-rotate(95deg);
+      }
+      .zv-start-brand svg {
+        position: absolute; width: 15%; top: -30%; right: -3%; color: #637833;
+        transform-origin: 37% 97%; animation: zv-sprout .56s cubic-bezier(.23,.75,.27,1) both;
+      }
+      .zv-start-line {
+        width: 74%; height: 3px; border-radius: 6px; margin: 28px auto 0; overflow: hidden;
+        background: #e9dfc9;
+      }
+      .zv-start-line::after {
+        content: ""; display: block; height: 100%; width: 54%; border-radius: inherit;
+        background: linear-gradient(90deg, #98661d, #e2b966, #98661d);
+        animation: zv-glide 1.15s ease-in-out infinite alternate;
+      }
+      .zv-start-retry {
+        position: absolute; top: calc(50% + 84px); text-align: center;
+        visibility: hidden; animation: zv-retry 0s 12s forwards;
+      }
+      .zv-start-retry a { color: inherit; font-weight: 700; text-underline-offset: 3px; }
+      @keyframes zv-sprout { from { transform: rotate(-25deg) scale(.15); } to { transform: none; } }
+      @keyframes zv-glide { from { transform: translateX(0); } to { transform: translateX(86%); } }
+      @keyframes zv-retry { to { visibility: visible; } }
+      @media (prefers-color-scheme: dark) {
+        #zv-start { background: #142e21; color: #fffaf0; }
+        .zv-start-mark img { filter: brightness(0) invert(1); }
+        .zv-start-brand svg { color: #e9c882; }
+        .zv-start-line { background: #ffffff36; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #zv-start { transition: none; }
+        .zv-start-brand svg, .zv-start-line::after { animation: none; }
+        .zv-start-line::after { width: 100%; }
+      }
+    </style>
+    <noscript><style>#zv-start { display: none; }</style></noscript>
+  </head>
+  <body>
+    <noscript>Please enable JavaScript to open Zeevan.</noscript>
+    <div id="zv-start">
+      <div class="zv-start-brand" role="status" aria-label="Loading Zeevan">
+        <div class="zv-start-mark"><img src="/zeevan-brand.png" alt="Zeevan" fetchpriority="high" /></div>
+        <svg aria-hidden="true" viewBox="0 0 28 22" fill="currentColor">
+          <path d="M10 21C8 14 10 5 26 1c-1 10-6 16-14 17l7-10q-6 5-9 13ZM8 18C1 15 0 10 1 5c6 1 9 6 7 13Z" />
+        </svg>
+        <div class="zv-start-line"></div>
+      </div>
+      <div class="zv-start-retry">Taking longer than usual. <a href="">Reload page</a></div>
+    </div>
+    <div id="root"></div>
+  </body>
+</html>

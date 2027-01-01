@@ -10,9 +10,12 @@ import { useTheme } from "../../context/ThemeContext";
 import { useKankregLayout } from "../../theme/kankregBreakpoints";
 import { fonts } from "../../theme/tokens";
 import { FONT_HEADING, FONT_PRICE } from "../../theme/typographyRoles";
+import { getProductPrice } from "../../utils/shopFilters";
 import { formatINRWhole } from "../../utils/currency";
 import { SHOP_SCREEN_UI } from "../../content/appContent";
 import { WEB_HOME_PREMIUM } from "../../content/webHomeContent";
+import { packScene, scenePhoto } from "../../content/storeMedia";
+import { getMaxOrderQuantity } from "../../utils/productAvailability";
 import { getComingSoonImageBlurStyle } from "../../utils/comingSoonImageStyle";
 import { getImageUriCandidates, getProductThumbImageUri, prefetchProductHeroImage } from "../../utils/image";
 import ProgressiveProductImage from "../ui/ProgressiveProductImage";
@@ -35,10 +38,9 @@ if (Platform.OS === "web") {
     PRODUCT_CARD_CSS_ID,
     `.${PRODUCT_CARD_CLASS} {
   transition: transform 0.5s ${WP.ease}, box-shadow 0.5s ease, border-color 0.3s ease;
-  will-change: transform;
 }
 .${PRODUCT_CARD_CLASS}:hover {
-  transform: translateY(-8px);
+  transform: translateY(-4px);
   box-shadow: ${WP.shadow.lift};
   border-color: rgba(184, 136, 76, 0.42);
 }
@@ -46,13 +48,13 @@ if (Platform.OS === "web") {
   transition: transform 1.1s ${WP.ease};
 }
 .${PRODUCT_CARD_CLASS}:hover .${PRODUCT_PHOTO_CLASS} {
-  transform: scale(1.07);
+  transform: scale(1.045);
 }
 .${PRODUCT_TITLE_CLASS} {
   transition: color 0.3s ease;
 }
 .${PRODUCT_CARD_CLASS}:hover .${PRODUCT_TITLE_CLASS} {
-  color: ${WP.green.ink};
+  color: #937134;
 }
 .${PRODUCT_CTA_CLASS} {
   transition: filter 0.3s ease, box-shadow 0.35s ease, transform 0.35s ${WP.ease};
@@ -112,12 +114,12 @@ const HomeEditorialProductCard = memo(function HomeEditorialProductCard({
   const { isMobileWeb } = useKankregLayout();
   // Tight columns (the Shop grid beside its filter rail) get the compact type and a one-word ADD.
   const [cardWidth, setCardWidth] = useState(0);
-  const narrow = cardWidth > 0 && cardWidth < 200;
+  const narrow = cardWidth > 0 && cardWidth < 157;
   const compact = isMobileWeb || narrow;
   const isWeb = Platform.OS === "web";
-  const ink = isDark ? WP.cream : WP.ink;
+  const ink = isDark ? WP.cream : "#173d2a";
   const muted = isDark ? "rgba(250, 248, 244, 0.6)" : WP.inkFaint;
-  const meta = isDark ? WP.gold.bright : WP.gold.deep;
+  const meta = isDark ? WP.gold.bright : "#805326";
   const copy = SHOP_SCREEN_UI.card;
 
   const primaryImage = useMemo(() => {
@@ -143,15 +145,16 @@ const HomeEditorialProductCard = memo(function HomeEditorialProductCard({
     setImageCandidateIndex(0);
   }, [primaryImage]);
 
-  const safePrice = useMemo(() => {
-    const n = Number(product?.price);
-    return Number.isFinite(n) && n >= 0 ? n : 0;
-  }, [product?.price]);
+  const scene = packScene(product);
+  const [failedScene, setFailedScene] = useState("");
+  const sizes = product?.variants || [];
+  const chooseSize = sizes.length > 1;
+  const safePrice = getProductPrice(product);
 
   const listMrp = useMemo(() => {
     const n = product?.mrp != null ? Number(product.mrp) : NaN;
-    return Number.isFinite(n) && n > safePrice ? n : null;
-  }, [product?.mrp, safePrice]);
+    return !chooseSize && Number.isFinite(n) && n > safePrice ? n : null;
+  }, [chooseSize, product?.mrp, safePrice]);
 
   const savePct = useMemo(() => {
     if (!listMrp) return null;
@@ -164,12 +167,16 @@ const HomeEditorialProductCard = memo(function HomeEditorialProductCard({
 
   const handleAddToCart = () => {
     if (unavailable) return;
+    if (chooseSize) {
+      onPress();
+      return;
+    }
     triggerAddAnim();
     onAddToCart?.();
   };
 
   const category = String(product?.category || "").trim();
-  const unit = String(product?.unit || "").trim();
+  const unit = chooseSize ? `${sizes.length} sizes` : String(sizes[0]?.label || product?.unit || "").trim();
   const badge = String(product?.badgeText || (featured ? copy.featuredBadge : "")).trim();
   const name = String(product?.name || "").trim();
   const ratingAvg = Number(product?.ratingAverage ?? product?.rating ?? 0) || 0;
@@ -180,9 +187,11 @@ const HomeEditorialProductCard = memo(function HomeEditorialProductCard({
     ? copy.comingSoon
     : isOutOfStock
       ? copy.soldOut
-      : narrow
-        ? WEB_HOME_PREMIUM.card.addShort
-        : copy.addLabel;
+      : chooseSize
+        ? (quantity ? `Sizes (${quantity})` : "Choose size")
+        : narrow
+          ? WEB_HOME_PREMIUM.card.addShort
+          : copy.addLabel;
 
   return (
     <View
@@ -201,7 +210,12 @@ const HomeEditorialProductCard = memo(function HomeEditorialProductCard({
         accessibilityLabel={`Open ${name || "product"}`}
       >
         <View style={[styles.stage, isDark && styles.stageDark]}>
-          {imageUri && imageCandidateIndex < imageUris.length ? (
+          {scene && !isComingSoon && failedScene !== scene ? (
+            <img className={PRODUCT_PHOTO_CLASS} alt={name} src={scenePhoto(scene, true)}
+              style={{ width: "100%", height: "100%", objectFit: "cover", opacity: isOutOfStock ? 0.5 : 1 }}
+              loading={imagePriority === "high" ? "eager" : "lazy"} decoding="async"
+              onError={() => setFailedScene(scene)} />
+          ) : imageUri && imageCandidateIndex < imageUris.length ? (
             <ProgressiveProductImage
               uri={imageUri}
               previewUri={getProductThumbImageUri(primaryImage)}
@@ -229,7 +243,7 @@ const HomeEditorialProductCard = memo(function HomeEditorialProductCard({
             </View>
           ) : null}
 
-          {badge && !unavailable ? (
+          {badge && !unavailable && !product.isLocalDemo ? (
             <View style={[styles.badge, savePct && styles.badgeBelowSale, compact && styles.badgeCompact]}>
               <Text style={[styles.badgeText, compact && styles.badgeTextCompact]} numberOfLines={1}>
                 {badge}
@@ -256,7 +270,7 @@ const HomeEditorialProductCard = memo(function HomeEditorialProductCard({
 
         <View style={[styles.body, compact && styles.bodyCompact]}>
           <Text style={[styles.meta, { color: meta }]} numberOfLines={1}>
-            {[category, unit].filter(Boolean).join(" · ").toUpperCase() || " "}
+            {[product.isLocalDemo ? "Demo" : category, unit].filter(Boolean).join(" · ").toUpperCase() || " "}
           </Text>
 
           <Text
@@ -274,7 +288,7 @@ const HomeEditorialProductCard = memo(function HomeEditorialProductCard({
 
           <View style={styles.priceRow}>
             <Text style={[styles.price, compact && styles.priceCompact, { color: ink }]} numberOfLines={1}>
-              {formatINRWhole(safePrice)}
+              {chooseSize ? "From " : ""}{formatINRWhole(safePrice)}
             </Text>
             {listMrp ? (
               <Text style={[styles.mrp, { color: muted }]} numberOfLines={1}>
@@ -286,7 +300,7 @@ const HomeEditorialProductCard = memo(function HomeEditorialProductCard({
       </Pressable>
 
       <View style={[styles.actions, compact && styles.actionsCompact]}>
-        {quantity > 0 && !unavailable ? (
+        {quantity > 0 && !unavailable && !chooseSize ? (
           <View
             style={[styles.stepper, compact && styles.ctaCompact]}
             accessibilityRole="adjustable"
@@ -296,7 +310,7 @@ const HomeEditorialProductCard = memo(function HomeEditorialProductCard({
               onPress={onRemoveFromCart}
               style={styles.stepBtn}
               accessibilityRole="button"
-              accessibilityLabel="Decrease quantity"
+              accessibilityLabel={`Decrease ${name} quantity`}
               hitSlop={8}
             >
               <Ionicons name="remove" size={20} color="#FFFFFF" />
@@ -304,9 +318,10 @@ const HomeEditorialProductCard = memo(function HomeEditorialProductCard({
             <Text style={styles.stepQty}>{quantity}</Text>
             <TouchableOpacity
               onPress={handleAddToCart}
+              disabled={quantity >= getMaxOrderQuantity(product)}
               style={styles.stepBtn}
               accessibilityRole="button"
-              accessibilityLabel="Increase quantity"
+              accessibilityLabel={`Increase ${name} quantity`}
               hitSlop={8}
             >
               <Ionicons name="add" size={20} color="#FFFFFF" />
@@ -327,10 +342,10 @@ const HomeEditorialProductCard = memo(function HomeEditorialProductCard({
               accessibilityRole="button"
               accessibilityState={{ disabled: unavailable }}
               accessibilityLabel={
-                isComingSoon ? `${name || "Product"} coming soon` : `${copy.addA11y}: ${name || "product"}`
+                unavailable ? `${name} ${ctaLabel}` : chooseSize ? `Choose size for ${name}` : `${copy.addA11y}: ${name || "product"}`
               }
             >
-              {!unavailable ? <Ionicons name="add" size={18} color="#FFFFFF" /> : null}
+              {!unavailable && !chooseSize ? <Ionicons name="add" size={18} color="#FFFFFF" /> : null}
               <Text
                 numberOfLines={1}
                 style={[
@@ -405,6 +420,7 @@ export const HomeCatalogGridCard = memo(function HomeCatalogGridCard({
 const gridCardStyles = StyleSheet.create({
   cell: {
     width: "100%",
+    flexGrow: 1,
     minWidth: 0,
     maxWidth: "100%",
   },
@@ -413,15 +429,15 @@ const gridCardStyles = StyleSheet.create({
 const styles = StyleSheet.create({
   card: {
     flex: 1,
-    padding: 10,
-    borderRadius: 22,
-    borderWidth: 1,
+    padding: 0,
+    borderRadius: 18,
+    borderWidth: 0,
     borderColor: "rgba(36, 68, 36, 0.08)",
-    backgroundColor: KANKREG_PALETTE.card,
+    backgroundColor: "transparent",
     overflow: "hidden",
-    ...Platform.select({ web: { boxShadow: WP.shadow.card }, default: {} }),
+    ...Platform.select({ web: { boxShadow: "none" }, default: {} }),
   },
-  cardCompact: { padding: 8, borderRadius: 18 },
+  cardCompact: { borderRadius: 14 },
   cardDark: {
     backgroundColor: "#181513",
     borderColor: "#3f3933",
@@ -429,6 +445,7 @@ const styles = StyleSheet.create({
   },
   cardPressable: {
     width: "100%",
+    flexGrow: 1,
     ...Platform.select({ web: { cursor: "pointer" }, default: {} }),
   },
   cardFocus: {
@@ -445,13 +462,13 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     position: "relative",
     backgroundColor: "#F5F5F5",
-    ...Platform.select({ web: { backgroundImage: WP.gradient.stage }, default: {} }),
+    ...Platform.select({ web: { backgroundImage: "radial-gradient(ellipse at 65% 20%,#fffdf8,#f7eddc)" }, default: {} }),
   },
   stageDark: {
     backgroundColor: "#24201d",
-    ...Platform.select({ web: { backgroundImage: "linear-gradient(180deg, #2a2420 0%, #1c1815 100%)" }, default: {} }),
+    ...Platform.select({ web: { backgroundImage: "linear-gradient(180deg, #fcf6ea, #efe5d4)" }, default: {} }),
   },
-  image: { width: "100%", height: "100%" },
+  image: { width: "100%", height: "100%", mixBlendMode: "multiply" },
   imageFallback: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: KANKREG_PALETTE.paper2 },
   imageFallbackDark: { backgroundColor: "#24201d" },
 
@@ -556,25 +573,25 @@ const styles = StyleSheet.create({
     color: "rgba(255, 253, 248, 0.95)",
   },
 
-  body: { paddingHorizontal: 6, paddingTop: 14, gap: 7 },
-  bodyCompact: { paddingHorizontal: 3, paddingTop: 10, gap: 5 },
+  body: { paddingHorizontal: 9, paddingTop: 16, gap: 6, flexGrow: 1 },
+  bodyCompact: { paddingHorizontal: 5, paddingTop: 11, gap: 4 },
   meta: { fontFamily: fonts.bold, fontSize: 10.5, lineHeight: 14, letterSpacing: 1.6 },
   title: {
     fontFamily: FONT_HEADING,
-    fontSize: 18,
-    lineHeight: 23,
-    letterSpacing: -0.25,
-    minHeight: 46,
+    fontWeight: "600",
+    fontSize: 21,
+    lineHeight: 25,
+    letterSpacing: -0.55,
   },
-  titleCompact: { fontSize: 15, lineHeight: 19, minHeight: 38 },
+  titleCompact: { fontSize: 17, lineHeight: 21 },
   titleFeatured: { fontSize: 20, lineHeight: 25 },
-  priceRow: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", columnGap: 8, rowGap: 2 },
-  price: { fontFamily: FONT_PRICE, fontSize: 21, letterSpacing: -0.4 },
+  priceRow: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", columnGap: 8, rowGap: 2, marginTop: "auto" },
+  price: { fontFamily: FONT_PRICE, fontWeight: "700", fontSize: 21, letterSpacing: -0.4 },
   priceCompact: { fontSize: 17 },
   mrp: { fontFamily: fonts.regular, fontSize: 13.5, textDecorationLine: "line-through" },
 
-  actions: { paddingHorizontal: 4, paddingTop: 12, paddingBottom: 4 },
-  actionsCompact: { paddingHorizontal: 2, paddingTop: 9 },
+  actions: { paddingHorizontal: 6, paddingTop: 12, paddingBottom: 9 },
+  actionsCompact: { paddingHorizontal: 3, paddingTop: 9 },
   cta: {
     flexDirection: "row",
     alignItems: "center",
@@ -585,11 +602,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: WP.radius.pill,
     ...Platform.select({
-      web: { backgroundImage: WP.gradient.green, boxShadow: "0 10px 22px -14px rgba(31, 51, 31, 0.7)", cursor: "pointer" },
+      web: { backgroundImage: "linear-gradient(115deg, #204e35, #163d29)", boxShadow: "0 10px 22px -14px rgba(31, 51, 31, 0.7)", cursor: "pointer" },
       default: { backgroundColor: WP.green.deep },
     }),
   },
-  ctaCompact: { minHeight: 40 },
+  ctaCompact: { minHeight: 44, paddingHorizontal: 6 },
   ctaSoldOut: {
     backgroundColor: "rgba(36, 68, 36, 0.08)",
     ...Platform.select({ web: { backgroundImage: "none", boxShadow: "none", cursor: "not-allowed" }, default: {} }),
@@ -600,8 +617,8 @@ const styles = StyleSheet.create({
     borderColor: "rgba(184, 136, 76, 0.55)",
     ...Platform.select({ web: { backgroundImage: "none", boxShadow: "none", cursor: "default" }, default: {} }),
   },
-  ctaText: { fontFamily: fonts.bold, fontSize: 14, letterSpacing: 1, textTransform: "uppercase", color: "#FFFFFF" },
-  ctaTextCompact: { fontSize: 12.5, letterSpacing: 0.7 },
+  ctaText: { fontFamily: fonts.bold, fontWeight: "700", fontSize: 16, color: "#FFFFFF" },
+  ctaTextCompact: { fontSize: 14 },
   stepper: {
     flexDirection: "row",
     alignItems: "center",

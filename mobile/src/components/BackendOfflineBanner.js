@@ -20,7 +20,9 @@ export default function BackendOfflineBanner() {
 
   if (isOnline || checking) return null;
 
-  const hint = isLocalApiUrl(apiBaseUrl)
+  const hint = Platform.OS === "web"
+    ? "We can’t refresh the shop right now. Check your connection and try again."
+    : isLocalApiUrl(apiBaseUrl)
     ? "Start the local API: npm run backend:dev (repo root), then retry."
     : "The shop could not reach the API. If this is your first visit today, wait a moment and tap Retry — the server may be waking up.";
 
@@ -41,16 +43,16 @@ export default function BackendOfflineBanner() {
     >
       <Ionicons name="cloud-offline-outline" size={icon.md} color={isDark ? "#C4D088" : "#244424"} />
       <View style={styles.textCol}>
-        <Text style={[styles.title, { color: isDark ? "#f5efe4" : "#1a1510" }]}>Cannot reach server</Text>
+        <Text style={[styles.title, { color: isDark ? "#f5efe4" : "#1a1510" }]}>{Platform.OS === "web" ? "Connection interrupted" : "Cannot reach server"}</Text>
         <Text style={[styles.body, { color: isDark ? "rgba(245,239,228,0.75)" : "#5c4d3a" }]} numberOfLines={3}>
           {hint}
         </Text>
-        <Text style={[styles.url, { color: isDark ? "#788844" : "#244424" }]} numberOfLines={1}>
+        {Platform.OS !== "web" && <Text style={[styles.url, { color: isDark ? "#788844" : "#244424" }]} numberOfLines={1}>
           {apiBaseUrl}
-        </Text>
+        </Text>}
       </View>
       <Pressable onPress={retry} style={styles.retryBtn} accessibilityRole="button" accessibilityLabel="Retry">
-        <Text style={styles.retryText}>Retry</Text>
+        <Text style={[styles.retryText, isDark && { color: "#f5efe4" }]}>Retry</Text>
       </Pressable>
     </Animated.View>
   );
@@ -70,7 +72,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
     ...Platform.select({
-      web: { maxWidth: 520, alignSelf: "center", left: "50%", right: "auto", marginLeft: -260 },
+      web: { maxWidth: 520, width: "calc(100% - 32px)", left: 0, right: 0, marginHorizontal: "auto" },
       default: {},
     }),
   },

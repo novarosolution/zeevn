@@ -19,7 +19,7 @@ export function WebEyebrow({ children, align = "left", onDark = false, style }) 
   const { isDark } = useTheme();
   const label = String(children ?? "").trim();
   if (!label) return null;
-  const color = onDark || isDark ? WP.gold.bright : WP.gold.deep;
+  const color = onDark || isDark ? WP.gold.bright : "#855619";
   return (
     <View style={[styles.eyebrowRow, align === "center" && styles.eyebrowCenter, style]}>
       <View style={[styles.rule, { backgroundColor: color }]} />
@@ -35,14 +35,15 @@ export function WebSectionTitle({ children, align = "left", onDark = false, size
   const { isDark } = useTheme();
   const { width } = useKankregLayout();
   const fontSize = size || webTitleSize(width);
-  const color = onDark || isDark ? WP.cream : WP.ink;
+  const color = onDark || isDark ? WP.cream : "#163d29";
   return (
     <Text
       accessibilityRole="header"
+      aria-level={2}
       numberOfLines={numberOfLines}
       style={[
         styles.title,
-        { fontSize, lineHeight: Math.round(fontSize * 1.1), letterSpacing: -fontSize * 0.018, color },
+        { fontSize, lineHeight: Math.round(fontSize * 1.1), letterSpacing: -fontSize * 0.038, color },
         align === "center" && styles.center,
         style,
       ]}
@@ -105,8 +106,8 @@ const styles = StyleSheet.create({
   eyebrowRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   eyebrowCenter: { alignSelf: "center", justifyContent: "center" },
   rule: { width: 34, height: 1 },
-  eyebrow: { fontFamily: fonts.bold, fontSize: 12.5, letterSpacing: 3 },
-  title: { fontFamily: FONT_HEADING },
+  eyebrow: { fontFamily: fonts.bold, fontWeight: "700", fontSize: 12, letterSpacing: 2.2 },
+  title: { fontFamily: FONT_HEADING, fontWeight: "600" },
   center: { textAlign: "center", alignSelf: "center" },
   head: {
     width: "100%",
@@ -138,5 +139,5 @@ const styles = StyleSheet.create({
       default: { backgroundColor: WP.green.deep },
     }),
   },
-  pillText: { fontFamily: fonts.bold, fontSize: 14, letterSpacing: 0.3 },
+  pillText: { fontFamily: fonts.bold, fontWeight: "700", fontSize: 15, letterSpacing: 0.1 },
 });

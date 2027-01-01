@@ -3,7 +3,7 @@ import { Image, Platform, StyleSheet, Text, View } from "react-native";
 import { WHY_CHOOSE_SECTION } from "../../content/whyChooseContent";
 import { useTheme } from "../../context/ThemeContext";
 import { useKankregLayout } from "../../theme/kankregBreakpoints";
-import { WP } from "../../theme/webPremium";
+import { WP, webHomeGutter } from "../../theme/webPremium";
 import { FONT_HEADING } from "../../theme/typographyRoles";
 import { fonts, spacing } from "../../theme/tokens";
 import SectionReveal from "../motion/SectionReveal";
@@ -41,19 +41,20 @@ function WhyPanel({ item, tall }) {
 /** Four photographic panels — type sits on the image, not under a white card. */
 export default function WebWhyChooseSection() {
   const { isDark } = useTheme();
-  const { isMobileWeb, pageGutterClamp } = useKankregLayout();
+  const { width } = useKankregLayout();
+  const compact = width < 760;
   const copy = WHY_CHOOSE_SECTION;
 
   const body = (
-    <View style={[styles.inner, isMobileWeb && styles.innerMobile, { paddingHorizontal: pageGutterClamp }]}>
-      {isMobileWeb ? (
-        <Text style={[styles.titleMobile, { color: isDark ? WP.cream : WP.green.deep }]}>{copy.title}</Text>
+    <View style={[styles.inner, compact && styles.innerMobile, { paddingHorizontal: webHomeGutter(width) }]}>
+      {compact ? (
+        <Text accessibilityRole="header" aria-level={2} style={[styles.titleMobile, { color: isDark ? WP.cream : WP.green.deep }]}>{copy.title}</Text>
       ) : (
         <WebSectionHead align="center" eyebrow={copy.eyebrow} title={copy.title} />
       )}
-      <View style={[styles.grid, isMobileWeb && styles.gridMobile]}>
+      <View style={[styles.grid, compact && styles.gridMobile]}>
         {copy.items.map((item) => (
-          <WhyPanel key={item.key} item={item} tall={isMobileWeb} />
+          <WhyPanel key={item.key} item={item} tall={compact} />
         ))}
       </View>
     </View>
@@ -61,7 +62,7 @@ export default function WebWhyChooseSection() {
 
   return (
     <SectionReveal preset="fade-up" style={styles.reveal}>
-      {isMobileWeb ? (
+      {compact ? (
         <View
           style={[styles.pad, styles.padPhone, { backgroundColor: isDark ? "#1A1712" : "#FFFFFF" }]}
           accessibilityLabel={copy.title}
@@ -79,16 +80,16 @@ export default function WebWhyChooseSection() {
 
 const styles = StyleSheet.create({
   reveal: { width: "100%" },
-  pad: { paddingVertical: 88 },
+  pad: { paddingVertical: 60 },
   padPhone: {
     paddingVertical: spacing.lg + 4,
     marginTop: spacing.sm,
   },
   inner: {
     width: "100%",
-    maxWidth: 1280,
+    maxWidth: 1360,
     alignSelf: "center",
-    gap: 40,
+    gap: 32,
   },
   innerMobile: { gap: spacing.md },
   titleMobile: {
@@ -125,9 +126,8 @@ const styles = StyleSheet.create({
   },
   panelTall: {
     flex: 0,
-    flexBasis: "48%",
-    width: "48%",
-    maxWidth: "48%",
+    flexBasis: "calc(50% - 6px)",
+    maxHeight: 310,
     aspectRatio: 0.72,
     borderRadius: 16,
   },

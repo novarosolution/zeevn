@@ -225,7 +225,9 @@ export function CartProvider({ children }) {
     if (state === "pending" || (state === "failed" && cartItems.length === 0)) {
       return;
     }
-    const signature = cartSignature(cartItems);
+    const savedItems = cartItems.filter((item) => !item.isLocalDemo);
+    if (state === "failed" && !savedItems.length) return;
+    const signature = cartSignature(savedItems);
     if (signature === lastSyncedRef.current) {
       return;
     }
@@ -234,7 +236,7 @@ export function CartProvider({ children }) {
       clearTimeout(syncTimerRef.current);
     }
     syncTimerRef.current = setTimeout(() => {
-      replaceMyCart(cartItems)
+      replaceMyCart(savedItems)
         .then(() => {
           lastSyncedRef.current = signature;
         })

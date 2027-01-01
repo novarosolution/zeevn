@@ -2,7 +2,7 @@
 export const WEB_DISPLAY_FONT = "Fraunces";
 
 export const WEB_GOOGLE_FONTS_HREF =
-  "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;700&family=Hanken+Grotesk:wght@400;500;600;700&display=swap";
+  "https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,600;0,700;1,600&family=Hanken+Grotesk:wght@400;500;600;700&display=swap";
 
 function ensureLink(rel, href, attrs = {}) {
   if (typeof document === "undefined" || !href) return;

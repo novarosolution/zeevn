@@ -1,511 +1,169 @@
-import React, { useEffect } from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useTheme } from "../../context/ThemeContext";
-import { ALCHEMY } from "../../theme/customerAlchemy";
-import { FONT_HEADING, FONT_HEADING_SEMI } from "../../theme/typographyRoles";
-import { KANKREG_PALETTE } from "../../theme/kankregWeb";
-import { fonts, icon, radius, spacing, typography } from "../../theme/tokens";
-import { WEB_Z_INDEX } from "../../theme/web";
-import { platformShadow } from "../../theme/shadowPlatform";
-import GoldHairline from "../ui/GoldHairline";
-import KankregBrandMark from "./KankregBrandMark";
-import { routeMatchesNav } from "./kankregNav";
 import { KANKREG_HEADER } from "../../content/appContent";
+import { webHref } from "../../navigation/webPaths";
+import { injectWebCssOnce } from "../../utils/injectWebCssOnce";
 import { renderWebPortal } from "../../utils/renderWebPortal";
+import { StoreLink } from "./StoreLink";
+import { CategoryLinks, HeaderSearch, StoreWordmark } from "./StoreNavigationParts";
+import { routeMatchesNav } from "./kankregNav";
 
-const NAV_ICONS = {
-  Home: "home-outline",
-  Shop: "storefront-outline",
-  About: "information-circle-outline",
-  Product: "cube-outline",
-  Cart: "bag-outline",
-  Checkout: "card-outline",
-  Orders: "receipt-outline",
-  Rewards: "gift-outline",
-  Account: "person-outline",
-  Admin: "shield-checkmark-outline",
-  Delivery: "bicycle-outline",
+const destinations = {
+  Home: ["Home", "home-outline"],
+  About: ["About", "leaf-outline"],
+  Cart: ["Cart", "bag-outline"],
+  Orders: ["MyOrders", "receipt-outline"],
+  Rewards: ["RedeemRewards", "gift-outline"],
+  Admin: ["AdminDashboard", "shield-checkmark-outline"],
+  Delivery: ["DeliveryDashboard", "bicycle-outline"],
 };
 
-const NAV_HINTS = {
-  Home: "Discover Zeevan",
-  Shop: "Browse the catalog",
-  About: "Our story & craft",
-  Product: "Featured item",
-  Cart: "Your bag",
-  Checkout: "Complete order",
-  Orders: "Track deliveries",
-  Rewards: "Redeem points",
-  Account: "Profile & settings",
-  Admin: "Store dashboard",
-  Delivery: "Partner runs",
-};
-
-/** Full-screen mobile menu on web — no Reanimated (lean web bundle). */
 export default function KankregMobileNav({
-  open,
-  items,
-  currentRouteName,
-  onClose,
-  isDark: isDarkProp,
-  isAuthenticated,
-  user,
-  onSignIn,
-  onAccount,
-  onLogoPress,
-  totalItems = 0,
+  items, currentRouteName, onClose, isDark, isAuthenticated, user, onSignIn, onAccount,
+  onLogoPress, onSearch, onShop, totalItems = 0,
 }) {
-  const { isDark: themeDark, colors: c } = useTheme();
-  const isDark = isDarkProp ?? themeDark;
-  const insets = useSafeAreaInsets();
+  const dialog = useRef(null);
+  const displayName = isAuthenticated && String(user?.name || user?.email || "").trim();
 
-  useEffect(() => {
-    if (!open || typeof document === "undefined") return undefined;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+  useLayoutEffect(() => {
+    const node = dialog.current;
+    const trigger = document.activeElement;
+    node.showModal();
     return () => {
-      document.body.style.overflow = prev;
+      node.close();
+      trigger?.focus?.({ preventScroll: true });
     };
-  }, [open]);
+  }, []);
 
-  if (!open) return null;
-
-  const displayName = String(user?.name || user?.email || "").trim();
-  const panelShadow = platformShadow({
-    web: {
-      boxShadow: isDark
-        ? "0 0 80px rgba(0,0,0,0.55)"
-        : "0 0 60px rgba(22, 69, 51, 0.12)",
-    },
-    ios: { shadowOpacity: 0 },
-    android: { elevation: 0 },
-  });
+  function renderItem({ key, label, onPress }) {
+    const [route, icon] = destinations[key];
+    const title = key === "About" ? "Our Story" : label;
+    return (
+      <StoreLink key={key} href={webHref(route)} onNavigate={onPress}
+        aria-label={key === "Cart" && totalItems ? `Cart, ${totalItems} ${totalItems === 1 ? "item" : "items"}` : title}
+        aria-current={routeMatchesNav(key, currentRouteName) ? "page" : undefined}>
+        <Ionicons name={icon} size={20} color="currentColor" />
+        {title}
+        {key === "Cart" && totalItems > 0 && <span className="zv-drawer-count">{totalItems}</span>}
+      </StoreLink>
+    );
+  }
 
   return renderWebPortal(
-    <View style={styles.portal} pointerEvents="box-none">
-      <View style={styles.backdrop} pointerEvents="auto">
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={onClose}
-          accessibilityRole="button"
-          accessibilityLabel={KANKREG_HEADER.menuCloseA11y}
-        />
-      </View>
-
-      <View
-        style={[
-          styles.sheet,
-          panelShadow,
-          {
-            paddingTop: Math.max(insets.top, spacing.sm) + spacing.sm,
-            paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.md,
-          },
-          isDark ? styles.sheetDark : styles.sheetLight,
-        ]}
-      >
-        <LinearGradient
-          colors={[ALCHEMY.goldBright, ALCHEMY.gold, ALCHEMY.goldDeep]}
-          start={{ x: 0, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={styles.topAccent}
-          pointerEvents="none"
-        />
-
-        <LinearGradient
-          colors={
-            isDark
-              ? ["rgba(52, 211, 153, 0.08)", "rgba(15, 13, 11, 0)", "rgba(15, 13, 11, 0)"]
-              : ["rgba(255,255,255,0.55)", "rgba(255,252,246,0.12)", "rgba(255,248,234,0.28)"]
-          }
-          style={StyleSheet.absoluteFillObject}
-          pointerEvents="none"
-        />
-
-        <View style={styles.headerRow}>
-          <KankregBrandMark
-            onPress={() => {
-              onLogoPress?.();
-              onClose?.();
-            }}
-            compact
-          />
-          <Pressable
-            onPress={onClose}
-            style={({ pressed, hovered }) => [
-              styles.closeBtn,
-              isDark && styles.closeBtnDark,
-              (pressed || (Platform.OS === "web" && hovered)) && styles.closeBtnPressed,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel={KANKREG_HEADER.menuCloseA11y}
-          >
-            <Ionicons name="close" size={22} color={isDark ? KANKREG_PALETTE.paper : KANKREG_PALETTE.ink} />
-          </Pressable>
-        </View>
-
-        <View style={styles.identityBlock}>
-          {isAuthenticated && displayName ? (
-            <>
-              <Text style={[styles.greeting, { color: isDark ? c.textMuted : KANKREG_PALETTE.inkFaint }]}>
-                Welcome back
-              </Text>
-              <Text style={[styles.userName, { color: isDark ? c.textPrimary : KANKREG_PALETTE.ink }]} numberOfLines={1}>
-                {displayName}
-              </Text>
-            </>
-          ) : (
-            <Text style={[styles.guestTitle, { color: isDark ? c.textPrimary : KANKREG_PALETTE.ink }]}>
-              Explore Zeevan
-            </Text>
-          )}
-          <Text style={[styles.guestSub, { color: isDark ? c.textSecondary : KANKREG_PALETTE.inkSoft }]}>
-            Premium A2 ghee & pantry — delivered fresh.
-          </Text>
-        </View>
-
-        <GoldHairline marginVertical={spacing.md} withDot={false} variant="subtle" />
-
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          {items.map((item) => {
-            const active = routeMatchesNav(item.key, currentRouteName);
-            const navIcon = NAV_ICONS[item.key] || "ellipse-outline";
-            const hint = NAV_HINTS[item.key] || "";
-            const showCartBadge = item.key === "Cart" && totalItems > 0;
-
-            return (
-              <View key={item.key}>
-                <Pressable
-                  onPress={() => {
-                    item.onPress();
-                    onClose?.();
-                  }}
-                  style={({ pressed, hovered }) => [
-                    styles.navCard,
-                    isDark ? styles.navCardDark : styles.navCardLight,
-                    active && (isDark ? styles.navCardActiveDark : styles.navCardActive),
-                    (pressed || (Platform.OS === "web" && hovered)) && styles.navCardPressed,
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                >
-                  {active ? <View style={[styles.activeBar, isDark && styles.activeBarDark]} /> : null}
-                  <View
-                    style={[
-                      styles.navIconWrap,
-                      active && (isDark ? styles.navIconWrapActiveDark : styles.navIconWrapActive),
-                    ]}
-                  >
-                    <Ionicons
-                      name={navIcon}
-                      size={icon.md}
-                      color={
-                        active
-                          ? isDark
-                            ? ALCHEMY.goldBright
-                            : KANKREG_PALETTE.greenDeep
-                          : isDark
-                            ? "#c8bdaf"
-                            : KANKREG_PALETTE.inkSoft
-                      }
-                    />
-                  </View>
-                  <View style={styles.navCopy}>
-                    <Text
-                      style={[
-                        styles.navLabel,
-                        isDark && styles.navLabelDark,
-                        active && (isDark ? styles.navLabelActiveDark : styles.navLabelActive),
-                      ]}
-                    >
-                      {item.label}
-                    </Text>
-                    {hint ? (
-                      <Text style={[styles.navHint, { color: isDark ? c.textMuted : KANKREG_PALETTE.inkFaint }]}>
-                        {hint}
-                      </Text>
-                    ) : null}
-                  </View>
-                  {showCartBadge ? (
-                    <View style={styles.cartBadge}>
-                      <Text style={styles.cartBadgeText}>{totalItems > 9 ? "9+" : String(totalItems)}</Text>
-                    </View>
-                  ) : (
-                    <Ionicons
-                      name="chevron-forward"
-                      size={16}
-                      color={isDark ? "#78716c" : KANKREG_PALETTE.inkFaint}
-                    />
-                  )}
-                </Pressable>
-              </View>
-            );
-          })}
-        </ScrollView>
-
-        <View style={styles.footer}>
-          <Pressable
-            onPress={() => {
-              if (isAuthenticated) onAccount?.();
-              else onSignIn?.();
-              onClose?.();
-            }}
-            style={({ pressed, hovered }) => [
-              styles.ctaBtn,
-              (pressed || (Platform.OS === "web" && hovered)) && { opacity: 0.92 },
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel={isAuthenticated ? KANKREG_HEADER.accountLabel : KANKREG_HEADER.signInLabel}
-          >
-            <LinearGradient
-              colors={[KANKREG_PALETTE.greenDeep, "#1a2820"]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.ctaGrad}
-            >
-              <Ionicons
-                name={isAuthenticated ? "person" : "log-in-outline"}
-                size={icon.sm}
-                color={KANKREG_PALETTE.paper}
-              />
-              <Text style={styles.ctaText}>
-                {isAuthenticated ? KANKREG_HEADER.accountLabel : KANKREG_HEADER.signInLabel}
-              </Text>
-            </LinearGradient>
-          </Pressable>
-        </View>
-      </View>
-    </View>
+    <dialog className="zv-drawer zv-nav-theme" data-dark={isDark} ref={dialog}
+      aria-label="Zeevan menu" aria-modal="true" id="zv-store-menu"
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <div className="zv-drawer-panel">
+        <div className="zv-drawer-top">
+          <StoreWordmark isDark={isDark} onHome={onLogoPress} />
+          <button type="button" onClick={onClose} aria-label={KANKREG_HEADER.menuCloseA11y}>
+            <Ionicons name="close-outline" size={26} color="currentColor" />
+          </button>
+        </div>
+        <div className="zv-drawer-scroll">
+          <HeaderSearch onSearch={onSearch} />
+          <CategoryLinks visit={onShop} />
+          <nav aria-label="Main">
+            {items.filter(({ key }) => destinations[key]).map(renderItem)}
+          </nav>
+        </div>
+        <div className="zv-drawer-foot">
+          <StoreLink href={webHref(isAuthenticated ? "Profile" : "Login")}
+            onNavigate={isAuthenticated ? onAccount : onSignIn}
+            aria-label={isAuthenticated ? KANKREG_HEADER.accountLabel : KANKREG_HEADER.signInLabel}
+            aria-current={routeMatchesNav("Account", currentRouteName) ? "page" : undefined}>
+            <Ionicons name="person-outline" size={20} color="currentColor" />
+            <span>{displayName || (isAuthenticated ? "My account" : KANKREG_HEADER.signInLabel)}</span>
+            <Ionicons name="arrow-forward" size={19} color="currentColor" />
+          </StoreLink>
+        </div>
+      </div>
+    </dialog>
   );
 }
 
-const styles = StyleSheet.create({
-  portal: {
-    position: "fixed",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    width: "100vw",
-    height: "100dvh",
-    zIndex: WEB_Z_INDEX.dropdown,
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(15, 13, 11, 0.52)",
-    backdropFilter: "blur(6px)",
-    WebkitBackdropFilter: "blur(6px)",
-  },
-  sheet: {
-    flex: 1,
-    width: "100%",
-    paddingHorizontal: spacing.md + 4,
-    overflow: "hidden",
-  },
-  sheetLight: {
-    backgroundColor: KANKREG_PALETTE.paper,
-  },
-  sheetDark: {
-    backgroundColor: "#0f0d0b",
-  },
-  topAccent: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 2.5,
-    zIndex: 2,
-  },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    zIndex: 1,
-    marginBottom: spacing.lg,
-  },
-  closeBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(31, 92, 71, 0.14)",
-    backgroundColor: KANKREG_PALETTE.card,
-    cursor: "pointer",
-  },
-  closeBtnDark: {
-    backgroundColor: "rgba(255,255,255,0.06)",
-    borderColor: "rgba(255,255,255,0.1)",
-  },
-  closeBtnPressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.96 }],
-  },
-  identityBlock: {
-    zIndex: 1,
-    gap: 4,
-    paddingHorizontal: 2,
-  },
-  greeting: {
-    fontFamily: fonts.semibold,
-    fontSize: typography.caption,
-    letterSpacing: 0.6,
-    textTransform: "uppercase",
-  },
-  userName: {
-    fontFamily: FONT_HEADING,
-    fontSize: typography.h2,
-    letterSpacing: -0.4,
-  },
-  guestTitle: {
-    fontFamily: FONT_HEADING,
-    fontSize: typography.h2,
-    letterSpacing: -0.35,
-  },
-  guestSub: {
-    fontFamily: fonts.medium,
-    fontSize: typography.bodySmall,
-    lineHeight: 22,
-    marginTop: 2,
-    maxWidth: 320,
-  },
-  scroll: {
-    flex: 1,
-    zIndex: 1,
-  },
-  scrollContent: {
-    gap: spacing.sm,
-    paddingBottom: spacing.md,
-  },
-  navCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm + 2,
-    paddingVertical: spacing.sm + 4,
-    paddingHorizontal: spacing.sm + 2,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: "hidden",
-    position: "relative",
-    cursor: "pointer",
-  },
-  navCardLight: {
-    backgroundColor: "rgba(255, 253, 249, 0.88)",
-    borderColor: "rgba(22, 69, 51, 0.08)",
-  },
-  navCardDark: {
-    backgroundColor: "rgba(255,255,255,0.04)",
-    borderColor: "rgba(255,255,255,0.07)",
-  },
-  navCardActive: {
-    backgroundColor: "rgba(31, 92, 71, 0.07)",
-    borderColor: "rgba(31, 92, 71, 0.18)",
-  },
-  navCardActiveDark: {
-    backgroundColor: "rgba(52, 211, 153, 0.1)",
-    borderColor: "rgba(52, 211, 153, 0.22)",
-  },
-  navCardPressed: {
-    opacity: 0.92,
-    transform: [{ scale: 0.99 }],
-  },
-  activeBar: {
-    position: "absolute",
-    left: 0,
-    top: 10,
-    bottom: 10,
-    width: 3,
-    borderRadius: 2,
-    backgroundColor: ALCHEMY.gold,
-  },
-  activeBarDark: {
-    backgroundColor: ALCHEMY.goldBright,
-  },
-  navIconWrap: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(31, 92, 71, 0.07)",
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(31, 92, 71, 0.1)",
-  },
-  navIconWrapActive: {
-    backgroundColor: "rgba(31, 92, 71, 0.12)",
-    borderColor: "rgba(31, 92, 71, 0.2)",
-  },
-  navIconWrapActiveDark: {
-    backgroundColor: "rgba(52, 211, 153, 0.12)",
-    borderColor: "rgba(52, 211, 153, 0.22)",
-  },
-  navCopy: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  navLabel: {
-    fontFamily: FONT_HEADING_SEMI,
-    fontSize: typography.body,
-    color: KANKREG_PALETTE.ink,
-  },
-  navLabelDark: {
-    color: KANKREG_PALETTE.paper,
-  },
-  navLabelActive: {
-    color: KANKREG_PALETTE.greenDeep,
-  },
-  navLabelActiveDark: {
-    color: ALCHEMY.goldBright,
-  },
-  navHint: {
-    fontFamily: fonts.medium,
-    fontSize: typography.caption,
-  },
-  cartBadge: {
-    minWidth: 22,
-    height: 22,
-    borderRadius: 11,
-    paddingHorizontal: 6,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: KANKREG_PALETTE.greenDeep,
-  },
-  cartBadgeText: {
-    fontFamily: fonts.bold,
-    fontSize: 11,
-    color: "#fff",
-  },
-  footer: {
-    zIndex: 1,
-    paddingTop: spacing.sm,
-  },
-  ctaBtn: {
-    borderRadius: radius.pill,
-    overflow: "hidden",
-    boxShadow: "0 12px 28px rgba(22, 69, 51, 0.28)",
-    cursor: "pointer",
-  },
-  ctaGrad: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.sm + 6,
-    paddingHorizontal: spacing.lg,
-  },
-  ctaText: {
-    fontFamily: fonts.bold,
-    fontSize: typography.bodySmall,
-    color: KANKREG_PALETTE.paper,
-    letterSpacing: 0.3,
-  },
-});
+injectWebCssOnce("zeevan-drawer", `
+dialog.zv-drawer {
+  --pad: clamp(16px, 5vw, 24px);
+  position: fixed; inset: 0; margin: 0; padding: 0; border: 0;
+  width: 100%; max-width: none; max-height: none;
+  height: 100%; height: 100dvh; background: transparent; overflow: hidden;
+}
+.zv-drawer::backdrop { background: #0e211a73; backdrop-filter: blur(4px); }
+.zv-drawer-panel {
+  width: min(392px, 91vw); height: 100%; background: var(--nav-paper);
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  box-shadow: 14px 0 50px #0d251c38;
+}
+.zv-drawer-top {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: calc(14px + env(safe-area-inset-top)) var(--pad) 14px;
+}
+.zv-drawer-top .zv-wordmark { width: 111px; }
+.zv-drawer-top .zv-wordmark svg { top: 10%; }
+.zv-drawer-top button { margin-right: -7px; border-radius: 50%; }
+.zv-drawer-top button:hover { background: var(--nav-tint); }
+.zv-drawer-scroll {
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  padding: 3px var(--pad) 16px;
+}
+.zv-drawer .zv-collections { margin: 17px 0 22px; }
+.zv-drawer nav {
+  border-top: 1px solid var(--nav-line); padding-top: 14px;
+  display: grid; gap: 2px;
+}
+.zv-drawer nav a {
+  justify-content: flex-start; gap: 15px; padding-inline: 13px; border-radius: 11px;
+  min-height: clamp(46px, 6.25vh, 56px); transition: background .18s;
+}
+.zv-drawer nav a:hover { background: var(--nav-tint); }
+.zv-drawer nav a[aria-current] { background: var(--nav-active); }
+.zv-drawer nav a[aria-current]::after {
+  content: ""; margin-left: auto; border-radius: 50%; width: 6px; height: 6px; background: var(--nav-gold);
+}
+.zv-drawer-count {
+  margin-left: auto; border-radius: 22px; font-size: 12px; padding: 3px 9px;
+  background: var(--nav-badge); color: var(--nav-number);
+}
+.zv-drawer nav a:has(.zv-drawer-count)::after { display: none; }
+.zv-drawer-foot {
+  padding: 15px var(--pad) calc(17px + env(safe-area-inset-bottom)); border-top: 1px solid var(--nav-line);
+}
+.zv-drawer-foot a {
+  width: 100%; padding: 0 21px; min-height: 51px; gap: 12px; border-radius: 32px;
+  background: var(--nav-badge); color: var(--nav-number);
+}
+.zv-drawer-foot a:hover { filter: brightness(1.1); }
+.zv-drawer-foot span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+@media (max-height: 740px) {
+  .zv-drawer-top { padding-block: calc(6px + env(safe-area-inset-top)) 8px; }
+  .zv-drawer .zv-collections { margin-block: 10px 14px; }
+  .zv-drawer .zv-collection-tiles a { height: 72px; padding: 10px 12px; font-size: 18px; }
+  .zv-drawer nav { padding-top: 10px; }
+  .zv-drawer-foot { padding-block: 10px calc(10px + env(safe-area-inset-bottom)); }
+  .zv-drawer-foot a { min-height: 46px; }
+}
+@media (max-height: 670px) {
+  .zv-drawer .zv-collections { margin-block: 6px 12px; }
+  .zv-drawer .zv-collections-title { margin-bottom: 3px; }
+  .zv-drawer .zv-collection-tiles { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; }
+  .zv-drawer .zv-collection-tiles a {
+    padding: 0; flex-direction: column; align-items: center; gap: 5px;
+    background: none; color: inherit; height: auto; font-size: 14px;
+  }
+  .zv-drawer .zv-collection-tiles img {
+    position: static; width: min(100%, 60px); height: auto; aspect-ratio: 1; border-radius: 50%;
+  }
+  .zv-drawer .zv-collection-tiles a::after { display: none; }
+  .zv-drawer nav { padding-top: 6px; gap: 0; }
+  .zv-drawer nav a { min-height: 44px; }
+  .zv-drawer-scroll { padding-bottom: 6px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .zv-drawer[open]::backdrop { animation: zv-veil .28s ease both; }
+  .zv-drawer[open] .zv-drawer-panel { animation: zv-unfold .36s cubic-bezier(.18,.78,.22,1) both; }
+  @keyframes zv-veil { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes zv-unfold { from { transform: translateX(-100%); } to { transform: none; } }
+}
+`);

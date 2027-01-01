@@ -36,6 +36,8 @@ function isLanUrl(url) {
 /** Candidate API origins — live/configured first; stale LAN preferred URLs are ignored. */
 export function getApiEndpointCandidates() {
   const configured = getApiBaseUrl();
+  // A locally configured API must not retry a cart or account request on the live shop.
+  if (isLanUrl(configured)) return [configured];
   const envFallback = String(process.env.EXPO_PUBLIC_API_URL_FALLBACK || "").trim();
   const preferred = preferredUrl && !isLanUrl(preferredUrl) ? preferredUrl : null;
   return uniqueUrls([configured, preferred, envFallback]);

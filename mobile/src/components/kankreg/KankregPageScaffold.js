@@ -9,10 +9,10 @@ import WebCertificationsStrip from "../home/WebCertificationsStrip";
  * Standard page tail: certifications strip + global HTML footer.
  * Header is mounted once in AppNavigator.
  */
-export function KankregPageFooter() {
+export function KankregPageFooter({ showCertifications = true } = {}) {
   return (
     <View style={{ margin: 0, padding: 0, gap: 0 }}>
-      {Platform.OS === "web" ? <WebCertificationsStrip /> : null}
+      {Platform.OS === "web" && showCertifications ? <WebCertificationsStrip /> : null}
       <KankregSiteFooter />
     </View>
   );

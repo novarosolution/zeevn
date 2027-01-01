@@ -6,11 +6,11 @@ import {
 } from "./webTypography";
 
 /** Fixed top bar height on web (desktop). */
-export const WEB_HEADER_HEIGHT = 68;
+export const WEB_HEADER_HEIGHT = 76;
 /** Narrow web / tablet below desktop nav breakpoint. */
-export const WEB_HEADER_HEIGHT_MOBILE = 56;
+export const WEB_HEADER_HEIGHT_MOBILE = 66;
 /** Phone web — compact top bar (kankreg.html ≤560px). */
-export const WEB_HEADER_HEIGHT_COMPACT = 52;
+export const WEB_HEADER_HEIGHT_COMPACT = 60;
 /** Slim in-flow header on native — bottom tab bar handles primary nav. */
 export const NATIVE_HEADER_HEIGHT = 52;
 /** @deprecated Announce strip removed — kept at 0 for layout constants. */

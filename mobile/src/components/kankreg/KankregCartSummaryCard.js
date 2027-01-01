@@ -4,12 +4,13 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../../context/ThemeContext";
 import { KANKREG_PALETTE } from "../../theme/kankregWeb";
 import { FONT_HEADING } from "../../theme/typographyRoles";
+import { cartDeliveryLabel } from "../../utils/cartDelivery";
 import { formatINR } from "../../utils/currency";
 import { CART_UI, fillProductScreen } from "../../content/appContent";
 import { fonts, spacing } from "../../theme/tokens";
 import { platformShadow } from "../../theme/shadowPlatform";
 import KankregCartCouponStrip from "./KankregCartCouponStrip";
-import KankregCartPayBar from "./KankregCartPayBar";
+import PremiumButton from "../ui/PremiumButton";
 
 /** Web cart aside — premium order summary with gold accent. */
 export default function KankregCartSummaryCard({
@@ -18,6 +19,7 @@ export default function KankregCartSummaryCard({
   discountLabel,
   platformFee = 0,
   deliveryFee = 0,
+  deliveryChecked = false,
   deliveryBlocked = false,
   deliveryHint = "",
   total,
@@ -26,6 +28,7 @@ export default function KankregCartSummaryCard({
   disabled,
   loading,
   showCoupon = false,
+  couponBusy = false,
   couponCode,
   onCouponChange,
   onApplyCoupon,
@@ -33,12 +36,10 @@ export default function KankregCartSummaryCard({
   itemCount = 0,
 }) {
   const { colors: c, isDark } = useTheme();
-  const deliveryLabel =
-    deliveryBlocked
-      ? "Unavailable"
-      : Number(deliveryFee) > 0
-        ? formatINR(deliveryFee)
-        : CART_UI.shippingFree;
+  const deliveryLabel = cartDeliveryLabel(
+    { checked: deliveryChecked, serviceable: !deliveryBlocked, fee: deliveryFee },
+    formatINR, "Calculated at checkout", CART_UI.shippingFree
+  );
 
   return (
     <View
@@ -65,6 +66,7 @@ export default function KankregCartSummaryCard({
 
       {showCoupon ? (
         <KankregCartCouponStrip
+          busy={couponBusy}
           value={couponCode}
           onChangeText={onCouponChange}
           onApply={onApplyCoupon}
@@ -87,11 +89,11 @@ export default function KankregCartSummaryCard({
           </Text>
           <Text
             style={[
-              Number(deliveryFee) > 0 || deliveryBlocked ? styles.value : styles.free,
+              !deliveryChecked || Number(deliveryFee) > 0 || deliveryBlocked ? styles.value : styles.free,
               {
                 color: deliveryBlocked
                   ? c.danger
-                  : Number(deliveryFee) > 0
+                  : !deliveryChecked || Number(deliveryFee) > 0
                     ? isDark
                       ? c.textPrimary
                       : KANKREG_PALETTE.ink
@@ -127,7 +129,7 @@ export default function KankregCartSummaryCard({
 
       <View style={[styles.totalBlock, { borderTopColor: isDark ? c.border : KANKREG_PALETTE.line }]}>
         <Text style={[styles.totalBlockLabel, { color: isDark ? c.textMuted : KANKREG_PALETTE.inkFaint }]}>
-          {CART_UI.totalLabel}
+          {deliveryChecked && !deliveryBlocked ? CART_UI.totalLabel : "Estimated total"}
         </Text>
         <Text style={[styles.totalBlockValue, { color: isDark ? c.textPrimary : KANKREG_PALETTE.ink }]}>
           {formatINR(total)}
@@ -137,21 +139,19 @@ export default function KankregCartSummaryCard({
       <View style={[styles.trustRow, { borderTopColor: isDark ? c.border : KANKREG_PALETTE.line }]}>
         <Ionicons name="shield-checkmark-outline" size={13} color={KANKREG_PALETTE.green} />
         <Text style={[styles.trustText, { color: isDark ? c.textMuted : KANKREG_PALETTE.inkFaint }]}>
-          {CART_UI.trustLine}
+          Secure checkout
         </Text>
       </View>
 
-      <KankregCartPayBar
-        mode="inline"
-        compact
-        subtotal={subtotal}
-        total={total}
-        ctaLabel={ctaLabel}
+      <PremiumButton
+        label={String(ctaLabel || CART_UI.payCta).replace(/\s*[→›»]+\s*$/, "")}
+        fullWidth
+        size="lg"
+        iconRight="arrow-forward"
         onPress={onPress}
         disabled={disabled}
         loading={loading}
-        itemCount={itemCount}
-        style={styles.payInline}
+        style={{ marginTop: spacing.md }}
       />
     </View>
   );
@@ -195,37 +195,40 @@ const styles = StyleSheet.create({
   },
   itemCount: {
     fontFamily: fonts.medium,
-    fontSize: 11,
+    fontSize: 13,
     color: KANKREG_PALETTE.goldDeep,
     marginTop: -4,
     marginBottom: spacing.xs,
   },
   lines: {
-    gap: 6,
+    gap: 10,
     marginTop: spacing.xs,
   },
   line: {
     flexDirection: "row",
+    gap: 10,
     justifyContent: "space-between",
     alignItems: "center",
   },
   label: {
     fontFamily: fonts.regular,
-    fontSize: 12,
+    fontSize: 14,
   },
   value: {
+    flexShrink: 1,
+    textAlign: "right",
     fontFamily: fonts.semibold,
-    fontSize: 12,
+    fontSize: 14,
   },
   free: {
     fontFamily: fonts.bold,
-    fontSize: 12,
+    fontSize: 14,
     color: KANKREG_PALETTE.green,
     letterSpacing: 0.3,
   },
   hint: {
     fontFamily: fonts.regular,
-    fontSize: 11,
+    fontSize: 13,
     lineHeight: 15,
     marginTop: -2,
   },
@@ -267,12 +270,5 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     fontSize: 10,
     lineHeight: 14,
-  },
-  payInline: {
-    marginTop: spacing.xs,
-    paddingHorizontal: 0,
-    paddingTop: spacing.sm,
-    borderTopWidth: 0,
-    backgroundColor: "transparent",
   },
 });

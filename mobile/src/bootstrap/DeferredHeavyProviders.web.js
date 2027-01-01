@@ -1,44 +1,29 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
 import { AuthProvider } from "../context/AuthContext";
 import { CartProvider } from "../context/CartContext";
 import { LiveSocketProvider } from "../context/LiveSocketContext";
 import { OrderCelebrationProvider } from "../context/OrderCelebrationContext";
 import { ApiHealthProvider } from "../context/ApiHealthContext";
 import BackendOfflineBanner from "../components/BackendOfflineBanner";
-import { deferAfterFirstPaint } from "../utils/deferAfterFirstPaint";
 import { scheduleCatalogPrefetch } from "../utils/prefetchCatalog";
 import { navigationRef } from "../navigation/navigationRef";
 
-/**
- * Web boot path — auth + cart immediately; health/socket/celebration after first paint.
- */
+// Keep the navigator mounted across first paint. Health checks and socket
+// connections already defer their own work inside their providers.
 export default function DeferredHeavyProviders({ children }) {
-  const [heavyReady, setHeavyReady] = useState(false);
-
-  useEffect(() => {
-    const cancelDeferred = deferAfterFirstPaint(() => setHeavyReady(true), { timeoutMs: 1200 });
-    const cancelPrefetch = scheduleCatalogPrefetch({ timeoutMs: 900 });
-    return () => {
-      cancelDeferred();
-      cancelPrefetch();
-    };
-  }, []);
+  useEffect(() => scheduleCatalogPrefetch({ timeoutMs: 900 }), []);
 
   return (
     <AuthProvider>
       <CartProvider>
-        {heavyReady ? (
-          <ApiHealthProvider>
-            <LiveSocketProvider>
-              <OrderCelebrationProvider navigationRef={navigationRef}>
-                <BackendOfflineBanner />
-                {children}
-              </OrderCelebrationProvider>
-            </LiveSocketProvider>
-          </ApiHealthProvider>
-        ) : (
-          children
-        )}
+        <ApiHealthProvider>
+          <LiveSocketProvider>
+            <OrderCelebrationProvider navigationRef={navigationRef}>
+              <BackendOfflineBanner />
+              {children}
+            </OrderCelebrationProvider>
+          </LiveSocketProvider>
+        </ApiHealthProvider>
       </CartProvider>
     </AuthProvider>
   );

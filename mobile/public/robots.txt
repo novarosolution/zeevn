@@ -8,4 +8,4 @@ Disallow: /profile
 Disallow: /orders
 Disallow: /admin
 
-Sitemap: https://www.zeevan.app/sitemap.xml
+Sitemap: https://zeevan.shop/sitemap.xml

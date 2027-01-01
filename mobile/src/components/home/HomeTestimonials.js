@@ -1,8 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React from "react";
 import {
   Image,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -36,7 +35,7 @@ const testimonialCardShadow = platformShadow({
 function StarRow({ rating = 5, color }) {
   const stars = Array.from({ length: 5 });
   return (
-    <View style={styles.starRow}>
+    <View style={styles.starRow} accessible accessibilityLabel={`${rating} out of 5 stars`}>
       {stars.map((_, idx) => (
         <Ionicons
           key={idx}
@@ -71,43 +70,11 @@ function Avatar({ name, isDark, avatar }) {
   );
 }
 
-export default function HomeTestimonials({ c, isDark }) {
+export default function HomeTestimonials({ c, isDark, items, demo }) {
   const reduced = useReducedMotion();
-  const { isMd, isLg } = useKankregLayout();
-  const [active, setActive] = useState(0);
-  const [hovered, setHovered] = useState(false);
-  const sliderRef = useRef(null);
-  const [sliderWidth, setSliderWidth] = useState(0);
-  const items = HOME_TESTIMONIALS.items;
-  // A grid from tablet width up (it used to switch back to a one-card slider on full desktop).
+  const { isMd, isLg, width } = useKankregLayout();
   const isMultiColumn = isMd || isLg;
   const { ref: revealRef } = useGsapReveal({ preset: "fade-up", start: "top 88%", reducedMotion: reduced });
-
-  const goTo = useCallback(
-    (index, animated = true) => {
-      const next = ((index % items.length) + items.length) % items.length;
-      setActive(next);
-      if (sliderWidth > 0) {
-        sliderRef.current?.scrollTo({ x: next * sliderWidth, animated });
-      }
-    },
-    [items.length, sliderWidth]
-  );
-
-  useEffect(() => {
-    if (isMultiColumn) return undefined;
-    if (reduced || hovered || items.length < 2) return undefined;
-    const t = setInterval(() => {
-      setActive((prev) => {
-        const next = (prev + 1) % items.length;
-        if (sliderWidth > 0) {
-          sliderRef.current?.scrollTo({ x: next * sliderWidth, animated: true });
-        }
-        return next;
-      });
-    }, 5200);
-    return () => clearInterval(t);
-  }, [reduced, hovered, items.length, sliderWidth, isMultiColumn]);
 
   const card = (item) => (
     <View
@@ -115,7 +82,8 @@ export default function HomeTestimonials({ c, isDark }) {
       className={Platform.OS === "web" ? "zv-tile" : undefined}
       style={[
         styles.card,
-        isMultiColumn ? styles.cardGridCell : { width: sliderWidth || "100%" },
+        isMultiColumn ? styles.cardGridCell : styles.cardCompact,
+        isMultiColumn && width < 1210 && items.length === 4 && styles.cardHalf,
         isDark && styles.cardDark,
       ]}
     >
@@ -126,94 +94,44 @@ export default function HomeTestimonials({ c, isDark }) {
       >
         &ldquo;
       </Text>
-      <Text style={[styles.cardQuote, { color: isDark ? WP.cream : WP.ink }]} numberOfLines={7}>
+      <Text style={[styles.cardQuote, !isMultiColumn && styles.cardQuoteCompact, { color: isDark ? WP.cream : WP.ink }]} numberOfLines={7}>
         {item.quote}
       </Text>
-      <View style={styles.cardFoot}>
+      <StarRow rating={item.rating} color={isDark ? WP.gold.bright : "#A4671F"} />
+      <View style={[styles.cardFoot, !isMultiColumn && styles.cardFootCompact]}>
         <Avatar name={item.name} isDark={isDark} avatar={item.avatar} />
         <View style={styles.cardHeaderText}>
           <Text style={[styles.cardName, { color: c.textPrimary }]} numberOfLines={1}>
             {item.name}
           </Text>
-          <Text style={[styles.cardCity, { color: c.textMuted }]} numberOfLines={1}>
-            {item.city}
+          <Text style={[styles.cardCity, { color: c.textSecondary }]} numberOfLines={2}>
+            {item.productName || item.city}
           </Text>
         </View>
-        <StarRow rating={item.rating} color={isDark ? WP.gold.bright : WP.gold.base} />
       </View>
     </View>
   );
 
   return (
-    <View
-      ref={revealRef}
-      style={styles.section}
-      {...(Platform.OS === "web"
-        ? {
-            onMouseEnter: () => setHovered(true),
-            onMouseLeave: () => setHovered(false),
-          }
-        : {})}
-    >
-      <View style={styles.head}>
-        <WebEyebrow align="center">{HOME_TESTIMONIALS.overline}</WebEyebrow>
+    <View ref={revealRef} style={styles.section}>
+      <View style={[styles.head, !isMultiColumn && styles.headCompact]}>
+        <WebEyebrow align="center">{demo ? "Local demo · Sample reviews" : "Recent reviews"}</WebEyebrow>
         <WebSectionTitle align="center">{HOME_TESTIMONIALS.title}</WebSectionTitle>
       </View>
 
       {isMultiColumn ? (
-        <View style={styles.grid}>{items.map((item, idx) => card(item, idx))}</View>
+        <View style={styles.grid}>{items.map(card)}</View>
       ) : (
-        <View
+        <ScrollView
+          horizontal
+          tabIndex={0}
+          accessibilityLabel={HOME_TESTIMONIALS.title}
+          showsHorizontalScrollIndicator={false}
           style={styles.sliderShell}
-          onLayout={(e) => setSliderWidth(e.nativeEvent.layout.width)}
+          contentContainerStyle={styles.sliderRow}
         >
-          <ScrollView
-            ref={sliderRef}
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            decelerationRate={Platform.OS === "ios" ? "fast" : 0.97}
-            scrollEventThrottle={16}
-            onMomentumScrollEnd={(e) => {
-              const pageW = e.nativeEvent.layoutMeasurement.width || sliderWidth || 1;
-              const current = Math.round(e.nativeEvent.contentOffset.x / pageW);
-              setActive(Math.max(0, Math.min(current, items.length - 1)));
-            }}
-          >
-            {items.map((item, idx) => card(item, idx))}
-          </ScrollView>
-          {items.length > 1 ? (
-            <View style={styles.dots}>
-              {items.map((_, idx) => (
-                <Pressable
-                  key={`tdot-${idx}`}
-                  onPress={() => goTo(idx)}
-                  hitSlop={10}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: idx === active }}
-                  accessibilityLabel={`Go to testimonial ${idx + 1}`}
-                  style={({ pressed }) => [styles.dotHit, pressed ? { opacity: 0.85 } : null]}
-                >
-                  <View
-                    style={[
-                      styles.dot,
-                      idx === active
-                        ? {
-                            backgroundColor: isDark ? ALCHEMY.goldBright : ALCHEMY.gold,
-                            transform: [{ scale: 1.2 }],
-                          }
-                        : {
-                            backgroundColor: isDark
-                              ? "rgba(255, 252, 248, 0.32)"
-                              : "rgba(22, 69, 51, 0.32)",
-                          },
-                    ]}
-                  />
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
-        </View>
+          {items.map(card)}
+        </ScrollView>
       )}
     </View>
   );
@@ -224,7 +142,7 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: layout.maxContentWidth,
     alignSelf: "center",
-    marginBottom: spacing.xl,
+    marginBottom: 0,
   },
   head: {
     alignItems: "center",
@@ -237,8 +155,21 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     justifyContent: "center",
   },
+  headCompact: { gap: 9, marginBottom: 20 },
   sliderShell: {
     width: "100%",
+    ...Platform.select({ web: { scrollSnapType: "x mandatory" }, default: {} }),
+  },
+  sliderRow: { gap: 14, paddingBottom: 8 },
+  cardCompact: {
+    paddingHorizontal: 17,
+    paddingTop: 20,
+    paddingBottom: 20,
+    flexShrink: 0,
+    ...Platform.select({
+      web: { width: "min(81vw, 370px)", scrollSnapAlign: "start", boxShadow: "none" },
+      default: { width: 300 },
+    }),
   },
   card: {
     position: "relative",
@@ -261,9 +192,11 @@ const styles = StyleSheet.create({
   },
   cardGridCell: {
     flexBasis: 250,
+    maxWidth: 560,
     flexGrow: 1,
     minWidth: 0,
   },
+  cardHalf: { flexBasis: "45%" },
   quoteMark: {
     fontFamily: FONT_HEADING,
     fontSize: 76,
@@ -276,11 +209,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     flexWrap: "wrap",
     gap: spacing.sm,
-    marginTop: 26,
-    paddingTop: 20,
+    marginTop: 16,
+    paddingTop: 16,
     borderTopWidth: 1,
     borderTopColor: "rgba(36, 68, 36, 0.08)",
   },
+  cardFootCompact: { marginTop: 18, paddingTop: 16, gap: 7 },
+  cardQuoteCompact: { fontSize: 17, lineHeight: 25, flexGrow: 1 },
   cardHeaderText: {
     flex: 1,
     minWidth: 0,
@@ -297,11 +232,13 @@ const styles = StyleSheet.create({
   },
   cardQuote: {
     fontFamily: FONT_HEADING_SEMI,
-    fontSize: 19,
-    lineHeight: 30,
+    flexGrow: 1,
+    fontSize: 18,
+    lineHeight: 27,
     letterSpacing: -0.1,
   },
   starRow: {
+    marginTop: 18,
     flexDirection: "row",
     gap: 2,
   },
@@ -321,22 +258,5 @@ const styles = StyleSheet.create({
   avatarInitial: {
     fontFamily: FONT_BODY_SEMIBOLD,
     fontSize: 18,
-  },
-  dots: {
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 8,
-    marginTop: spacing.md,
-  },
-  dotHit: {
-    padding: 4,
-  },
-  dot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  peNone: {
-    pointerEvents: "none",
   },
 });

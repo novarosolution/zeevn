@@ -1,10 +1,7 @@
-/**
- * Home promise / brand line — short editorial strip under trust.
- */
 export const HOME_PROMISE_SECTION = {
   eyebrow: "Our promise",
-  title: "Nothing rushed. Nothing added.",
-  body: "Pure craft for the Indian kitchen — A2 ghee, cold-pressed oil, honest masala & forest honey.",
+  title: "Time for tradition.",
+  body: "We churn curd the bilona way, cold-press our oils and grind spices in small batches to bring familiar flavours to your kitchen.",
   cta: "Shop the pantry",
-  image: require("../../assets/home-promise-bg.jpg"),
+  image: require("../../assets/about-hero-atelier.jpg"),
 };

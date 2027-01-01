@@ -1,3 +1,5 @@
+import { useRoute } from "@react-navigation/native";
+import { signInParams } from "../../navigation/webPaths";
 import React, { useEffect, useRef, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
@@ -25,6 +27,7 @@ const indicatorLift = Platform.select({
  */
 export default function AuthRoutePills({ navigation, activeRoute = "Login", glass = false, style }) {
   const { c, r, type, shadow } = useStoreTheme();
+  const { params } = useRoute();
   const [width, setWidth] = useState(0);
   const [selected, setSelected] = useState(activeRoute);
   const index = useSharedValue(activeRoute === "Login" ? 0 : 1);
@@ -41,12 +44,25 @@ export default function AuthRoutePills({ navigation, activeRoute = "Login", glas
     index.value = withTiming(to, { duration: motionTiming.toggle + 60, easing: EASE_IN_OUT });
     timer.current = setTimeout(() => {
       timer.current = null;
-      navigation.replace(route);
+      navigation.replace(route, Platform.OS === "web" ? signInParams(params?.returnTo, params) : undefined);
     }, 160);
   };
 
   const track = (
-    <View style={styles.track} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} accessibilityRole="tablist">
+    <View
+      style={styles.track}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      accessibilityRole="tablist"
+      accessibilityLabel="Account access"
+      {...(Platform.OS === "web" ? {
+        onKeyDown: (event) => {
+          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+          event.preventDefault();
+          const next = event.key === "Home" ? 0 : event.key === "End" ? 1 : Number(selected === "Login");
+          go(TABS[next].route, next);
+        },
+      } : {})}
+    >
       {segment > 0 ? (
         <Animated.View
           pointerEvents="none"
@@ -63,6 +79,7 @@ export default function AuthRoutePills({ navigation, activeRoute = "Login", glas
             style={styles.tab}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
+            aria-selected={Platform.OS === "web" ? on : undefined}
             accessibilityLabel={tab.label}
           >
             <Text style={type.ui(14.5, on ? "extrabold" : "bold", on ? c.brand : c.inkMute)} numberOfLines={1}>

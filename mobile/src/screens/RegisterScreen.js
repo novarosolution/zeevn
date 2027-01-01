@@ -13,7 +13,6 @@ import AuthGuestLink from "../components/auth/AuthGuestLink";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { AUTH_UI } from "../content/appContent";
-import { useKankregLayout } from "../theme/kankregBreakpoints";
 import { panelOut } from "../theme/motion";
 import { AUTH_PANEL_IN } from "../components/auth/authMotion";
 import { adminScrollPaddingBottom, customerScrollFill } from "../theme/screenLayout";
@@ -31,12 +30,13 @@ import {
   isGoogleSignInConfigured,
 } from "../services/oauthSignIn";
 
-export default function RegisterScreen({ navigation }) {
+export default function RegisterScreen({ navigation, route }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
+  const nameRef = useRef(null);
   const [badField, setBadField] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const emailRef = useRef(null);
@@ -44,9 +44,7 @@ export default function RegisterScreen({ navigation }) {
   const confirmRef = useRef(null);
   const { registerWithCredentials } = useAuth();
   const { showToast } = useToast();
-  const { useAuthSplit } = useKankregLayout();
   const insets = useSafeAreaInsets();
-  const split = useAuthSplit && Platform.OS === "web";
 
   const oauthReady = isGoogleSignInConfigured() || isAppleSignInConfigured();
 
@@ -58,9 +56,12 @@ export default function RegisterScreen({ navigation }) {
   const fail = (field, message) => {
     setError(message);
     setBadField(field);
+    const fields = { name: nameRef, email: emailRef, password: passwordRef, confirm: confirmRef };
+    fields[field]?.current?.focus();
   };
 
   const handleRegister = async () => {
+    if (isSubmitting) return;
     const nameErr = validateRegisterName(name);
     if (nameErr) return fail("name", nameErr);
     const em = normalizeEmail(email);
@@ -79,13 +80,30 @@ export default function RegisterScreen({ navigation }) {
         password,
       });
       showToast({ type: "success", title: "Account created", message: "Welcome to Zeevan.", duration: 2400 });
-      await resetNavigationAfterAuth(navigation, nextUser);
+      await resetNavigationAfterAuth(navigation, nextUser, route?.params);
     } catch (err) {
       setError(err.message || "Unable to register. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  if (Platform.OS === "web") {
+    const WebAuthPage = require("../components/auth/WebAuthPage.web").default;
+    return (
+      <WebAuthPage navigation={navigation} params={route?.params} busy={isSubmitting}
+        error={error} badField={badField} clearError={clearError} onSubmit={handleRegister}
+        fields={{
+          name: [name, setName, nameRef],
+          email: [email, setEmail, emailRef],
+          password: [password, setPassword, passwordRef],
+          confirm: [confirmPassword, setConfirmPassword, confirmRef],
+        }}
+        social={oauthReady && (
+          <AuthSocialButtons onSuccess={(user) => resetNavigationAfterAuth(navigation, user, route?.params)} />
+        )} />
+    );
+  }
 
   const formBody = (
     <AuthFormShell
@@ -94,15 +112,16 @@ export default function RegisterScreen({ navigation }) {
       title={AUTH_UI.registerTitle}
       subtitle={AUTH_UI.registerSubtitle}
       formEyebrow={AUTH_UI.registerFormEyebrow}
-      compact={!split}
+      compact
       socialSlot={
         oauthReady ? (
-          <AuthSocialButtons onSuccess={(user) => resetNavigationAfterAuth(navigation, user)} />
+          <AuthSocialButtons onSuccess={(user) => resetNavigationAfterAuth(navigation, user, route?.params)} />
         ) : null
       }
       footerSlot={<AuthGuestLink onPress={() => navigation.navigate("Home")} />}
     >
       <AuthInput
+        ref={nameRef}
         label={AUTH_UI.fields.name.label}
         placeholder={AUTH_UI.fields.name.placeholder}
         value={name}
@@ -150,6 +169,7 @@ export default function RegisterScreen({ navigation }) {
         }}
         icon="lock-closed-outline"
         secure
+        autoComplete="new-password"
         invalid={badField === "password"}
         autoCapitalize="none"
         textContentType="newPassword"
@@ -168,6 +188,7 @@ export default function RegisterScreen({ navigation }) {
         }}
         icon="shield-checkmark-outline"
         secure
+        autoComplete="new-password"
         invalid={badField === "confirm"}
         autoCapitalize="none"
         textContentType="newPassword"
@@ -194,20 +215,13 @@ export default function RegisterScreen({ navigation }) {
         <KankregScrollPage
           scrollVariant="auth"
           showFooter={false}
-          flushNativeGutter={Platform.OS !== "web"}
-          flushWebGutter={!useAuthSplit}
+          flushNativeGutter
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={
-            Platform.OS !== "web"
-              ? { flexGrow: 1, paddingBottom: adminScrollPaddingBottom(insets), paddingHorizontal: 0, paddingTop: 0 }
-              : !useAuthSplit
-                ? { flexGrow: 1, paddingBottom: spacing.xl, paddingTop: 0 }
-                : { paddingBottom: spacing.xxl + spacing.lg }
-          }
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: adminScrollPaddingBottom(insets), paddingHorizontal: 0, paddingTop: 0 }}
           keyboardShouldPersistTaps="handled"
         >
           <AuthScreenBody
-            artSubtitle={AUTH_UI.registerSubtitle}
+            artSubtitle=""
             form={formBody}
             styles={styles}
             mode="register"

@@ -1,519 +1,238 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { signInParams } from "../../navigation/webPaths";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Platform } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { useCart } from "../../context/CartContext";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
-import { ALCHEMY } from "../../theme/customerAlchemy";
-import { KANKREG_CHROME, KANKREG_PALETTE } from "../../theme/kankregWeb";
-import { fonts } from "../../theme/tokens";
-import {
-  WEB_HEADER_HEIGHT,
-  WEB_Z_INDEX,
-  getWebHeaderHeight,
-} from "../../theme/web";
-import KankregBrandMark from "./KankregBrandMark";
+import { WEB_HEADER_HEIGHT, WEB_Z_INDEX, getWebHeaderHeight } from "../../theme/web";
+import { CategoryLinks, HeaderSearch, StoreWordmark } from "./StoreNavigationParts";
 import { KankregMobileNav } from "./loadKankregMobileNav";
 import { buildKankregMobileNavItems, buildKankregNavItems, routeMatchesNav } from "./kankregNav";
 import { useKankregLayout } from "../../theme/kankregBreakpoints";
 import { KANKREG_HEADER } from "../../content/appContent";
 import { safeNavigate } from "../../navigation/navigationRef";
-import { setLcpShellVisible } from "../../utils/lcpShell";
+import { injectWebCssOnce } from "../../utils/injectWebCssOnce";
 import { ensureWebPremiumCss } from "../../utils/webPremiumCss";
 import { LiveOrderDock, hideLiveOrderDock } from "../store/StoreTracker";
-
-if (Platform.OS === "web") ensureWebPremiumCss();
+import { StoreLink } from "./StoreLink";
 
 export const KANKREG_HEADER_BODY_HEIGHT = WEB_HEADER_HEIGHT;
 export { getKankregChromeTop } from "../../theme/kankregChrome";
 
-/**
- * kankreg.html `.topbar` — web fixed header.
- */
-export default function KankregSiteHeader({ navigationRef, navReady = false }) {
-  const { showDesktopNav, compactHeader, isMobileWeb, width, pageGutterClamp } = useKankregLayout();
-  const { totalItems } = useCart();
-  const { isAuthenticated, user } = useAuth();
-  const { colors: c, isDark } = useTheme();
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [currentRouteName, setCurrentRouteName] = useState(null);
+const paths = { Home: "/", Shop: "/shop", About: "/about", Admin: "/admin", Delivery: "/delivery/dashboard" };
+if (Platform.OS === "web") ensureWebPremiumCss();
+
+function ShopNavigation({ go, current }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef(null);
+  const trigger = useRef(null);
+  const links = useRef(null);
+  const keyboardOpen = useRef(false);
 
   useEffect(() => {
-    if (!navReady || !navigationRef?.addListener || !navigationRef?.isReady?.()) {
-      return undefined;
-    }
+    if (open && keyboardOpen.current) links.current?.querySelector("a")?.focus();
+    keyboardOpen.current = false;
+  }, [open]);
 
-    const sync = () => {
-      if (!navigationRef.isReady()) return;
-      setCurrentRouteName(navigationRef.getCurrentRoute()?.name ?? null);
+  useEffect(() => setOpen(false), [current]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const dismiss = (event) => {
+      if (!root.current?.contains(event.target)) setOpen(false);
     };
+    document.addEventListener("pointerdown", dismiss);
+    return () => document.removeEventListener("pointerdown", dismiss);
+  }, [open]);
 
+  const visit = (pill) => {
+    setOpen(false);
+    go("Shop", false, pill ? { pill } : {});
+  };
+  return (
+    <div ref={root} className="zv-shop-nav"
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          if (!open) {
+            keyboardOpen.current = true;
+            setOpen(true);
+          } else {
+            const options = Array.from(links.current.querySelectorAll("a"));
+            const index = options.indexOf(document.activeElement);
+            const next = event.key === "ArrowDown" ? index + 1 : (index <= 0 ? options.length - 1 : index - 1);
+            options[next % options.length]?.focus();
+          }
+        } else if (open && event.key === "Escape") {
+          setOpen(false);
+          trigger.current?.focus();
+        }
+      }}>
+      <StoreLink href="/shop" aria-current={current === "Shop" ? "page" : current === "Product" ? "location" : undefined}
+        onNavigate={() => visit()}>Shop</StoreLink>
+      <button ref={trigger} type="button" aria-label="Shop by category"
+        aria-expanded={open} aria-controls={open ? "zv-shop-links" : undefined} onClick={() => setOpen(!open)}>
+        <Ionicons name="chevron-down" size={15} color="currentColor" />
+      </button>
+      {open && (
+        <div id="zv-shop-links" ref={links}>
+          <CategoryLinks visit={visit} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Mounted outside the screen stack so that the cart count and navigation stay
+// available as screens change. The native app has its own per-screen header.
+export default function KankregSiteHeader({ navigationRef, navReady = false }) {
+  const { isMobileWeb, width } = useKankregLayout();
+  const { totalItems } = useCart();
+  const { isAuthenticated, user } = useAuth();
+  const { isDark } = useTheme();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [current, setCurrent] = useState(null);
+  const close = useCallback(() => setMobileOpen(false), []);
+
+  useEffect(() => {
+    if (!navReady || !navigationRef?.isReady?.()) return undefined;
+    const sync = () => setCurrent(navigationRef.getCurrentRoute()?.name);
     sync();
-    const unsub = navigationRef.addListener("state", sync);
-    return () => {
-      if (typeof unsub === "function") unsub();
-    };
+    return navigationRef.addListener("state", sync);
   }, [navigationRef, navReady]);
 
-  const go = React.useCallback(
-    (name, requiresAuth = false, params) => {
-      const dest = requiresAuth && !isAuthenticated ? "Login" : name;
-      safeNavigate(dest, params);
-      setMobileOpen(false);
-    },
-    [isAuthenticated]
-  );
+  useEffect(close, [current, isMobileWeb, close]);
 
-  const openShopSearch = React.useCallback(() => {
-    go("Shop", false, { focusSearch: true });
-  }, [go]);
+  if (Platform.OS !== "web" || current?.startsWith("Admin") || current === "YoupiCheckout" || current === "PickLocation") return null;
 
-  const goProduct = React.useCallback(() => {
-    if (typeof globalThis.sessionStorage !== "undefined") {
-      const id = globalThis.sessionStorage.getItem("kankreg:lastProductId");
-      if (id) {
-        go("Product", false, { productId: id });
-        return;
-      }
-    }
-    /** No last-viewed product: open the Product screen and let it resolve a default (first catalog item). */
-    go("Product");
-  }, [go]);
-
-  const items = useMemo(
-    () => buildKankregNavItems({ go, goProduct, user }),
-    [go, goProduct, user]
-  );
-
-  const mobileItems = useMemo(
-    () => buildKankregMobileNavItems({ go, goProduct, user }),
-    [go, goProduct, user]
-  );
-
-  const isNative = Platform.OS !== "web";
-
-  /** Native app uses per-screen chrome + bottom tab bar (figmaforkankreg.html). */
-  if (isNative) {
-    return null;
-  }
-
-  if (String(currentRouteName || "").startsWith("Admin") || currentRouteName === "YoupiCheckout") {
-    return null;
-  }
-
-  const webHeaderHeight = getWebHeaderHeight(width);
-  const useCompactChrome = isMobileWeb;
-
-  const topbarStyle = [
-    styles.topbar,
-    isNative && styles.topbarNative,
-    useCompactChrome && styles.topbarCompact,
-    {
-      backgroundColor: "transparent",
-      borderBottomColor: "transparent",
-      paddingTop: 0,
-      minHeight: webHeaderHeight,
-    },
-  ];
+  const go = (name, requiresAuth = false, params) => {
+    if (requiresAuth && !isAuthenticated) safeNavigate("Login", signInParams(name, params));
+    else safeNavigate(name, params);
+    close();
+  };
+  const search = (q) => go("Shop", false, q ? { q } : { focusSearch: true });
+  const account = isAuthenticated ? KANKREG_HEADER.accountLabel : KANKREG_HEADER.signInLabel;
+  const nav = { go, user };
 
   return (
     <>
-    <View
-      className={isDark ? "zv-chrome-glass-dark" : "zv-chrome-glass"}
-      style={[
-        styles.shell,
-        {
-          height: webHeaderHeight,
-          position: "fixed",
-          zIndex: WEB_Z_INDEX.header,
-        },
-      ]}
-      accessibilityRole="header"
-    >
-      <View style={topbarStyle}>
-        <View
-          style={[
-            styles.wrap,
-            useCompactChrome && styles.wrapCompactPhone,
-            compactHeader && styles.wrapTight,
-            {
-              paddingHorizontal: pageGutterClamp,
-              minHeight: webHeaderHeight,
-              height: webHeaderHeight,
-            },
-          ]}
-        >
-          {useCompactChrome ? (
-            <>
-              <Pressable
-                onPress={() => {
-                  setLcpShellVisible(false);
-                  setMobileOpen((v) => !v);
-                }}
-                style={[styles.iconBtn, styles.iconBtnCompact]}
-                accessibilityLabel={mobileOpen ? KANKREG_HEADER.menuCloseA11y : KANKREG_HEADER.menuOpenA11y}
-              >
-                <Ionicons
-                  name={mobileOpen ? "close" : "menu-outline"}
-                  size={22}
-                  color={isDark ? c.textSecondary : KANKREG_PALETTE.greenDeep}
-                />
-              </Pressable>
-              <View style={styles.brandCenter}>
-                <KankregBrandMark onPress={() => go("Home")} compact />
-              </View>
-              <Pressable
-                onPress={() => go("Cart", false)}
-                style={[styles.iconBtn, styles.iconBtnCompact]}
-                accessibilityLabel={KANKREG_HEADER.cartA11y}
-              >
-                <Ionicons
-                  name="bag-outline"
-                  size={18}
-                  color={isDark ? c.textSecondary : KANKREG_PALETTE.greenDeep}
-                />
-                {totalItems > 0 ? (
-                  <View style={styles.badge}>
-                    <Text style={styles.badgeText}>{totalItems > 9 ? "9+" : String(totalItems)}</Text>
-                  </View>
-                ) : null}
-              </Pressable>
-            </>
-          ) : (
-            <>
-              <KankregBrandMark onPress={() => go("Home")} compact={false} />
-
-              {showDesktopNav ? (
-                <View style={styles.nav}>
-                  {items.map((item) => {
-                    const active = routeMatchesNav(item.key, currentRouteName);
-                    return (
-                      <Pressable
-                        key={item.key}
-                        onPress={item.onPress}
-                        style={({ hovered }) => [
-                          styles.navBtn,
-                          active && (isDark ? styles.navBtnActiveDark : styles.navBtnActive),
-                          hovered && !active && (isDark ? styles.navBtnHoverDark : styles.navBtnHover),
-                        ]}
-                        accessibilityRole="tab"
-                        accessibilityState={{ selected: active }}
-                        accessibilityLabel={item.label}
-                      >
-                        <Text
-                          style={[
-                            styles.navBtnText,
-                            isDark && styles.navBtnTextDark,
-                            active && (isDark ? styles.navBtnTextActiveDark : styles.navBtnTextActive),
-                          ]}
-                        >
-                          {item.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              ) : null}
-
-              <View style={styles.actions}>
-                <Pressable
-                  onPress={openShopSearch}
-                  style={({ hovered }) => [
-                    styles.iconBtn,
-                    isDark && styles.iconBtnDark,
-                    hovered && (isDark ? styles.iconBtnHoverDark : styles.iconBtnHover),
-                  ]}
-                  accessibilityLabel={KANKREG_HEADER.searchA11y}
-                >
-                  <Ionicons name="search-outline" size={18} color={isDark ? c.textSecondary : KANKREG_PALETTE.inkSoft} />
-                </Pressable>
-                <Pressable
-                  onPress={() => go("Cart", false)}
-                  style={({ hovered }) => [
-                    styles.iconBtn,
-                    isDark && styles.iconBtnDark,
-                    hovered && (isDark ? styles.iconBtnHoverDark : styles.iconBtnHover),
-                  ]}
-                  accessibilityLabel={KANKREG_HEADER.cartA11y}
-                >
-                  <Ionicons name="bag-outline" size={18} color={isDark ? c.textSecondary : KANKREG_PALETTE.inkSoft} />
-                  {totalItems > 0 ? (
-                    <View style={styles.badge}>
-                      <Text style={styles.badgeText}>{totalItems > 9 ? "9+" : String(totalItems)}</Text>
-                    </View>
-                  ) : null}
-                </Pressable>
-                <Pressable
-                  onPress={() => (isAuthenticated ? go("Profile", true) : go("Login"))}
-                  style={({ hovered, pressed }) => [
-                    styles.signIn,
-                    hovered && styles.signInHover,
-                    pressed && { opacity: 0.9 },
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    isAuthenticated ? KANKREG_HEADER.accountLabel : KANKREG_HEADER.signInLabel
-                  }
-                >
-                  <Text style={styles.signInText}>
-                    {isAuthenticated ? KANKREG_HEADER.accountLabel : KANKREG_HEADER.signInLabel}
-                  </Text>
-                </Pressable>
-              </View>
-            </>
+      <header className="zv-header zv-nav-theme" data-dark={isDark} style={{ zIndex: WEB_Z_INDEX.header }}>
+        <div className="zv-header-row" style={{ height: getWebHeaderHeight(width) }}>
+          {isMobileWeb && (
+            <button type="button" className="zv-menu-button" onClick={() => setMobileOpen(true)}
+              aria-controls={mobileOpen ? "zv-store-menu" : undefined} aria-expanded={mobileOpen} aria-haspopup="dialog" aria-label={KANKREG_HEADER.menuOpenA11y}>
+              <Ionicons name="menu-outline" size={25} color="currentColor" />
+            </button>
           )}
-        </View>
-        {!useCompactChrome ? (
-          <LinearGradient
-            colors={[ALCHEMY.goldBright, ALCHEMY.gold, ALCHEMY.goldDeep]}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={styles.goldRule}
-            pointerEvents="none"
-          />
-        ) : null}
-      </View>
-    </View>
-    {!showDesktopNav && !isNative && mobileOpen && KankregMobileNav ? (
-      <KankregMobileNav
-        open={mobileOpen}
-        items={mobileItems}
-        currentRouteName={currentRouteName}
-        onClose={() => setMobileOpen(false)}
-        isDark={isDark}
-        isAuthenticated={isAuthenticated}
-        user={user}
-        onSignIn={() => go("Login")}
-        onAccount={() => go("Profile", true)}
-        totalItems={totalItems}
-        onLogoPress={() => go("Home")}
-      />
-    ) : null}
-    {Platform.OS === "web" && !isNative ? (
-      <LiveOrderDock hidden={hideLiveOrderDock(currentRouteName)} />
-    ) : null}
+          <StoreWordmark isDark={isDark} onHome={() => go("Home")} />
+          {!isMobileWeb && (
+            <nav aria-label="Main">
+              {buildKankregNavItems(nav).map((item) => item.key === "Shop" ? (
+                <ShopNavigation key={item.key} current={current} go={go} />
+              ) : (
+                <StoreLink key={item.key} href={paths[item.key]} onNavigate={item.onPress}
+                  aria-current={routeMatchesNav(item.key, current) ? "page" : undefined}>
+                  {item.key === "About" ? "Our Story" : item.label}
+                </StoreLink>
+              ))}
+            </nav>
+          )}
+          <div className="zv-header-actions">
+            {!isMobileWeb && current !== "Shop" ? (
+              <HeaderSearch onSearch={search} />
+            ) : (
+              <button type="button" onClick={() => search("")} aria-label={KANKREG_HEADER.searchA11y}>
+                <Ionicons name="search-outline" size={21} color="currentColor" />
+              </button>
+            )}
+            {!isMobileWeb && (
+              <StoreLink className="zv-account" href={isAuthenticated ? "/profile" : "/login"}
+                aria-label={account} title={account} onNavigate={() => isAuthenticated ? go("Profile", true) : go("Login")}>
+                <Ionicons name="person-outline" size={23} color="currentColor" />
+              </StoreLink>
+            )}
+            <StoreLink href="/cart" className="zv-bag" onNavigate={() => go("Cart")}
+              aria-label={`Cart, ${totalItems} ${totalItems === 1 ? "item" : "items"}`}>
+              <Ionicons name="bag-outline" size={24} color="currentColor" />
+              <span className="zv-quantity">{totalItems > 99 ? "99+" : totalItems}</span>
+            </StoreLink>
+          </div>
+        </div>
+      </header>
+      {isMobileWeb && mobileOpen && KankregMobileNav && (
+        <KankregMobileNav items={buildKankregMobileNavItems(nav)} currentRouteName={current}
+          onClose={close} isDark={isDark} isAuthenticated={isAuthenticated} user={user}
+          onSearch={search} onShop={(pill) => go("Shop", false, pill ? { pill } : {})}
+          onSignIn={() => go("Login")} onAccount={() => go("Profile", true)}
+          totalItems={totalItems} onLogoPress={() => go("Home")} />
+      )}
+      <LiveOrderDock hidden={hideLiveOrderDock(current)} />
     </>
   );
 }
 
-const styles = StyleSheet.create({
-  shell: {
-    top: 0,
-    left: 0,
-    right: 0,
-    width: "100%",
-  },
-  shellLightWeb: {
-    ...Platform.select({
-      web: {
-        backgroundColor: KANKREG_CHROME.topbarSolid,
-        boxShadow: "0 1px 0 rgba(36, 68, 36, 0.08)",
-      },
-      default: {},
-    }),
-  },
-  topbar: {
-    borderBottomWidth: 0,
-    minHeight: WEB_HEADER_HEIGHT,
-    justifyContent: "center",
-    position: "relative",
-    overflow: "hidden",
-    ...Platform.select({
-      web: { backgroundColor: "transparent" },
-      default: {},
-    }),
-  },
-  topbarNative: {},
-  topbarCompact: {
-    minHeight: undefined,
-  },
-  wrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 26,
-    maxWidth: 1280,
-    width: "100%",
-    alignSelf: "center",
-    paddingHorizontal: "clamp(18px, 4vw, 40px)",
-  },
-  wrapCompactPhone: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  brandCenter: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  wrapCompact: {
-    gap: 10,
-  },
-  wrapTight: {
-    gap: 6,
-  },
-  nav: {
-    flex: 1,
-    flexDirection: "row",
-    flexWrap: "nowrap",
-    gap: 4,
-    marginLeft: 10,
-    justifyContent: "center",
-    ...Platform.select({ web: { overflow: "hidden" }, default: {} }),
-  },
-  navBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    minHeight: 44,
-    justifyContent: "center",
-    borderRadius: 0,
-    flexShrink: 0,
-    borderBottomWidth: 1.5,
-    borderBottomColor: "transparent",
-    ...Platform.select({ web: { cursor: "pointer" }, default: {} }),
-  },
-  navBtnActive: {
-    backgroundColor: "transparent",
-    borderBottomColor: KANKREG_PALETTE.greenDeep,
-  },
-  navBtnActiveDark: {
-    backgroundColor: "transparent",
-    borderBottomColor: ALCHEMY.goldBright,
-  },
-  navBtnHover: {
-    backgroundColor: "transparent",
-    borderBottomColor: "rgba(36, 68, 36, 0.28)",
-  },
-  navBtnHoverDark: {
-    backgroundColor: "transparent",
-    borderBottomColor: "rgba(232, 188, 132, 0.4)",
-  },
-  navBtnText: {
-    fontSize: 13,
-    fontFamily: fonts.medium,
-    color: KANKREG_PALETTE.inkSoft,
-    letterSpacing: 0.08,
-    textTransform: "uppercase",
-  },
-  navBtnTextDark: {
-    color: "rgba(245, 239, 228, 0.78)",
-  },
-  navBtnTextActive: {
-    color: KANKREG_PALETTE.greenDeep,
-    fontFamily: fonts.semibold,
-  },
-  navBtnTextActiveDark: {
-    color: "#f5efe4",
-    fontFamily: fonts.semibold,
-  },
-  actions: {
-    marginLeft: "auto",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  actionsCompact: {
-    gap: 6,
-  },
-  iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "rgba(36, 68, 36, 0.12)",
-    backgroundColor: "transparent",
-    alignItems: "center",
-    justifyContent: "center",
-    position: "relative",
-    ...Platform.select({ web: { cursor: "pointer" }, default: {} }),
-  },
-  iconBtnCompact: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-  },
-  iconBtnDark: {
-    backgroundColor: "transparent",
-    borderColor: "#3f3933",
-  },
-  iconBtnHover: {
-    borderColor: KANKREG_PALETTE.gold,
-    backgroundColor: "rgba(220, 172, 116, 0.08)",
-  },
-  iconBtnHoverDark: {
-    borderColor: KANKREG_PALETTE.goldBright,
-  },
-  badge: {
-    position: "absolute",
-    top: -4,
-    right: -4,
-    minWidth: 17,
-    height: 17,
-    borderRadius: 8.5,
-    backgroundColor: KANKREG_CHROME.buttonAccent,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 4,
-  },
-  badgeText: {
-    fontSize: 10,
-    fontFamily: fonts.bold,
-    color: "#fff",
-  },
-  signIn: {
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 10,
-    backgroundColor: KANKREG_CHROME.buttonSecondary,
-    ...Platform.select({ web: { cursor: "pointer" }, default: {} }),
-  },
-  signInHover: { backgroundColor: KANKREG_CHROME.buttonSecondaryHover },
-  signInText: {
-    fontSize: 13,
-    fontFamily: fonts.semibold,
-    color: KANKREG_CHROME.onAccent,
-    letterSpacing: 0.04,
-  },
-  goldRule: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 1,
-    opacity: 0.55,
-  },
-  menuToggle: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "rgba(36, 68, 36, 0.12)",
-    backgroundColor: "transparent",
-    alignItems: "center",
-    justifyContent: "center",
-    ...Platform.select({ web: { cursor: "pointer" }, default: {} }),
-  },
-  menuToggleCompact: {
-    width: 36,
-    height: 36,
-    borderRadius: 9,
-  },
-  menuToggleDark: {
-    backgroundColor: "transparent",
-    borderColor: "#3f3933",
-  },
-  menuToggleOpen: {
-    borderColor: "rgba(36, 68, 36, 0.28)",
-    backgroundColor: "rgba(36, 68, 36, 0.06)",
-  },
-  menuToggleOpenDark: {
-    borderColor: "rgba(52, 211, 153, 0.28)",
-    backgroundColor: "rgba(52, 211, 153, 0.1)",
-  },
-  menuTogglePressed: {
-    opacity: 0.88,
-    transform: [{ scale: 0.96 }],
-  },
-});
+injectWebCssOnce("zeevan-header", `
+.zv-header {
+  position: fixed; inset: 0 0 auto;
+  background: var(--nav-paper); border-bottom: 1px solid var(--nav-line);
+}
+.zv-header-row, .zv-header nav, .zv-shop-nav, .zv-header-actions {
+  display: flex; align-items: center;
+}
+.zv-header-row {
+  max-width: 1360px; padding-inline: clamp(24px, 5.6vw, 80px); margin: 0 auto;
+  justify-content: space-between; gap: clamp(32px, 6vw, 94px);
+}
+.zv-header-actions a { min-width: 44px; }
+.zv-header nav { gap: clamp(26px, 2.6vw, 42px); margin-right: auto; }
+.zv-header nav > a, .zv-shop-nav > a { position: relative; }
+.zv-header nav > a::after, .zv-shop-nav > a::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 2px;
+  height: 2px; background: #c79241; border-radius: 4px;
+  transform: scaleX(0); transition: transform .2s;
+}
+.zv-header nav > a:is([aria-current],:hover)::after, .zv-shop-nav > a:is([aria-current],:hover)::after { transform: scaleX(1); }
+.zv-shop-nav { position: relative; margin-right: -9px; }
+.zv-shop-nav button { min-width: 27px; transition: transform .2s; }
+.zv-shop-nav button[aria-expanded=true] { transform: rotate(180deg); }
+#zv-shop-links {
+  position: absolute; left: -54px; top: calc(100% + 11px); width: 412px;
+  max-height: calc(100dvh - 90px); overflow-y: auto;
+  border: 1px solid var(--nav-line); background: var(--nav-paper);
+  border-radius: 19px; padding: 12px 20px 20px; box-shadow: 0 20px 55px #0e2c1f29;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #zv-shop-links { animation: zv-shop-enter .23s ease-out; }
+  @keyframes zv-shop-enter { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zv-shop-nav button, .zv-header nav > a::after, .zv-shop-nav > a::after { transition: none; }
+}
+.zv-header-actions { gap: 8px; }
+.zv-header .zv-search { margin-right: 12px; height: 42px; width: clamp(190px,20vw,280px); }
+.zv-header .zv-search input { font-size: 15px; }
+.zv-header-actions a, .zv-header-actions > button { border-radius: 50%; }
+.zv-header-actions a:hover, .zv-header-actions > button:hover { background: var(--nav-tint); }
+.zv-header .zv-bag { position: relative; }
+.zv-quantity {
+  position: absolute; top: 1px; right: -1px;
+  display: grid; place-items: center; min-width: 19px; height: 19px; padding: 0 4px; border-radius: 20px;
+  background: var(--nav-badge); color: var(--nav-number); font-size: 11px; font-weight: 700;
+}
+@media (max-width: 1199px) {
+  .zv-header-row { gap: 30px; }
+  .zv-header nav { gap: 22px; }
+}
+@media (max-width: 1079px) {
+  .zv-header-row { padding-inline: max(12px, 3vw); }
+  .zv-header .zv-wordmark { position: absolute; left: 50%; transform: translateX(-50%); width: clamp(91px, 26vw, 117px); }
+  .zv-header .zv-wordmark svg { top: 13%; }
+  .zv-header-actions { gap: 0; }
+  .zv-quantity { height: 17px; min-width: 17px; top: 2px; right: 0; }
+}
+@media (max-width: 359px) {
+  .zv-header .zv-wordmark { left: 45%; }
+}
+`);

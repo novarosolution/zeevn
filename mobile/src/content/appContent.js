@@ -222,7 +222,9 @@ export const HOME_SCREEN_UI = {
     atelierCta: "Shop the collection",
     showHeroTrustChips: true,
     showIntroBand: true,
-    showPromiseBand: true,
+    showKitchen: true,
+    showHomeHelp: true,
+    showPromiseBand: false,
     showTimelineSection: false,
     showProcessSection: false,
     showAboutSection: false,
@@ -233,7 +235,7 @@ export const HOME_SCREEN_UI = {
     showBrandQuote: false,
     showMarquee: false,
     showTrustStrip: false,
-    showWhyChoose: true,
+    showWhyChoose: false,
     showLineFocus: true,
     showNativeIngredients: true,
     /** Keep festive bridge off phone web so the home stays clean like the reference. */
@@ -241,7 +243,8 @@ export const HOME_SCREEN_UI = {
     showDiwaliFestive: false,
     showDiwaliAnnounce: false,
     showDiwaliFx: false,
-    showQualityAssurance: true,
+    showQualityAssurance: false,
+    showHomeCertifications: false,
     showCertificationsStrip: true,
     showFeaturedEditorial: false,
     welcomeTag: "",
@@ -619,7 +622,7 @@ export const KANKREG_FOOTER_COLUMNS = [
   },
 ];
 
-export const KANKREG_FOOTER_COPYRIGHT = "© 2026 Zeevan. Crafted in India.";
+export const KANKREG_FOOTER_COPYRIGHT = "© " + new Date().getFullYear() + " Zeevan. Crafted in India.";
 
 /** Native header: announce + topbar (no fixed announce on very small native optional). */
 export const KANKREG_ANNOUNCE_COPY = {

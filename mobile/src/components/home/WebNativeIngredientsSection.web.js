@@ -1,272 +1,105 @@
-import React from "react";
-import { Image, Platform, StyleSheet, Text, View } from "react-native";
+import React, { useState } from "react";
 import { NATIVE_INGREDIENTS_SECTION } from "../../content/nativeIngredientsContent";
 import { WEB_HOME_PREMIUM } from "../../content/webHomeContent";
 import { useTheme } from "../../context/ThemeContext";
-import { useKankregLayout } from "../../theme/kankregBreakpoints";
-import { WP } from "../../theme/webPremium";
-import { FONT_HEADING } from "../../theme/typographyRoles";
-import { fonts, spacing } from "../../theme/tokens";
+import { WEB_FONT_STACK_BODY, WEB_FONT_STACK_DISPLAY } from "../../theme/webTypography";
+import { resolveBundledModuleSrc } from "../../utils/image";
 import { injectWebCssOnce } from "../../utils/injectWebCssOnce";
-import SectionReveal from "../motion/SectionReveal";
-import WebSectionBackdrop from "./WebSectionBackdrop";
-import WebPhoneSnapCarousel from "./WebPhoneSnapCarousel";
-import { WebSectionHead } from "./webPremiumParts";
 
-const CARD_CSS_ID = "zeevan-native-ingredients-v3";
-const CARD_CLASS = "zeevan-native-panel";
-const PHOTO_CLASS = "zeevan-native-panel-img";
-const ACTIVE_CLASS = "zeevan-native-panel-active";
-
-injectWebCssOnce(
-  CARD_CSS_ID,
-  `.${CARD_CLASS} {
-  transition: transform 0.55s ${WP.ease}, box-shadow 0.55s ease, border-color 0.35s ease;
-}
-.${CARD_CLASS}:hover {
-  transform: translateY(-10px) scale(1.015);
-  box-shadow: 0 34px 58px -26px rgba(36, 68, 36, 0.42);
-  border-color: rgba(184, 136, 76, 0.4);
-}
-.${PHOTO_CLASS} {
-  transition: transform 1.15s ${WP.ease};
-}
-.${CARD_CLASS}:hover .${PHOTO_CLASS} {
-  transform: scale(1.1);
-}
-.${CARD_CLASS} .zeevan-native-gold {
-  transition: width 0.45s ${WP.ease}, background-color 0.3s ease;
-}
-.${CARD_CLASS}:hover .zeevan-native-gold {
-  width: 44px;
-  background-color: ${WP.gold.bright};
-}
-.${CARD_CLASS} .zeevan-native-copy {
-  transition: transform 0.45s ${WP.ease};
-}
-.${CARD_CLASS}:hover .zeevan-native-copy {
-  transform: translateY(-4px);
-}
-@keyframes zeevan-native-phone-in {
-  from { opacity: 0; transform: translateY(18px) scale(0.97); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-@keyframes zeevan-native-phone-glow {
-  0%, 100% { box-shadow: 0 16px 36px -20px rgba(36, 68, 36, 0.35); }
-  50% { box-shadow: 0 22px 44px -16px rgba(184, 136, 76, 0.4); }
-}
-.zeevan-native-phone-card {
-  animation: zeevan-native-phone-in 0.65s ${WP.ease} both;
-}
-.${ACTIVE_CLASS} {
-  animation: zeevan-native-phone-in 0.65s ${WP.ease} both, zeevan-native-phone-glow 2.8s ease-in-out infinite;
-  border-color: rgba(184, 136, 76, 0.45) !important;
-}
-@media (prefers-reduced-motion: reduce) {
-  .${CARD_CLASS}, .${PHOTO_CLASS}, .zeevan-native-gold, .zeevan-native-copy { transition: none !important; animation: none !important; }
-  .${CARD_CLASS}:hover { transform: none; }
-  .${CARD_CLASS}:hover .${PHOTO_CLASS} { transform: none; }
-  .${CARD_CLASS}:hover .zeevan-native-copy { transform: none; }
-  .zeevan-native-phone-card, .${ACTIVE_CLASS} { animation: none !important; }
-}`
-);
-
-function NativePanel({ card, mobile, active, delayMs = 0 }) {
-  return (
-    <View
-      className={[
-        CARD_CLASS,
-        mobile ? "zeevan-native-phone-card" : "",
-        mobile && active ? ACTIVE_CLASS : "",
-      ]
-        .filter(Boolean)
-        .join(" ")}
-      style={[
-        styles.panel,
-        mobile && styles.panelMobile,
-        mobile && Platform.OS === "web" ? { animationDelay: `${delayMs}ms` } : null,
-      ]}
-      accessibilityRole="summary"
-      accessibilityLabel={`${card.title}. ${card.body}`}
-    >
-      <Image source={card.image} className={PHOTO_CLASS} style={styles.panelImg} resizeMode="cover" />
-      <View style={styles.scrim} pointerEvents="none" />
-      <View className="zeevan-native-copy" style={[styles.copy, mobile && styles.copyMobile]}>
-        <View className="zeevan-native-gold" style={styles.goldRule} />
-        <Text style={[styles.panelTitle, mobile && styles.panelTitleMobile]} numberOfLines={2}>
-          {card.title}
-        </Text>
-        <Text style={[styles.panelBody, mobile && styles.panelBodyMobile]} numberOfLines={3}>
-          {card.body}
-        </Text>
-      </View>
-    </View>
-  );
-}
-
-/** Native ingredients — bottom-anchored type on photography, premium hover + phone motion. */
 export default function WebNativeIngredientsSection() {
   const { isDark } = useTheme();
-  const { isMobileWeb, pageGutterClamp } = useKankregLayout();
-  const copy = NATIVE_INGREDIENTS_SECTION;
+  const [active, setActive] = useState(0);
+  const { cards, title } = NATIVE_INGREDIENTS_SECTION;
 
   return (
-    <SectionReveal preset="fade-up" style={styles.reveal}>
-      <WebSectionBackdrop
-        source={copy.background}
-        tone="warm"
-        isDark={isDark}
-        accessibilityLabel={copy.title}
-        style={[styles.pad, isMobileWeb && styles.padMobile]}
-      >
-        <View
-          style={[
-            styles.inner,
-            isMobileWeb && styles.innerMobile,
-            !isMobileWeb && { paddingHorizontal: pageGutterClamp },
-          ]}
-        >
-          {isMobileWeb ? (
-            <Text
-              style={[
-                styles.titleMobile,
-                { color: isDark ? WP.cream : WP.green.deep, paddingHorizontal: pageGutterClamp },
-              ]}
-            >
-              {copy.title}
-            </Text>
-          ) : (
-            <WebSectionHead align="center" eyebrow={WEB_HOME_PREMIUM.ingredients.eyebrow} title={copy.title} />
-          )}
-
-          {isMobileWeb ? (
-            <WebPhoneSnapCarousel
-              items={copy.cards}
-              keyExtractor={(c) => c.key}
-              dotColor={WP.gold.deep}
-              dotMuted="rgba(92,58,26,0.22)"
-              renderItem={(card, { index, active }) => (
-                <NativePanel card={card} mobile active={active} delayMs={index * 90} />
-              )}
-            />
-          ) : (
-            <View style={styles.grid}>
-              {copy.cards.map((card, i) => (
-                <SectionReveal key={card.key} index={i} preset="fade-up" style={styles.gridCell}>
-                  <NativePanel card={card} />
-                </SectionReveal>
-              ))}
-            </View>
-          )}
-        </View>
-      </WebSectionBackdrop>
-    </SectionReveal>
+    <section className="zv-source" data-dark={isDark} aria-labelledby="zv-source-title">
+      <div className="zv-source-inner">
+        <div>
+          <div className="zv-source-label">{WEB_HOME_PREMIUM.ingredients.eyebrow}</div>
+          <h2 id="zv-source-title">{title}</h2>
+          {cards.map(({ key, title, body, tip }, index) => (
+            <div className="zv-source-row" key={key}>
+              <h3>
+                <button type="button" aria-controls={`source-${key}`} aria-expanded={index === active}
+                  onClick={() => setActive(index === active ? null : index)}>
+                  <span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+                  {title}
+                  <span className="zv-expand" aria-hidden="true" />
+                </button>
+              </h3>
+              <div hidden={index !== active} id={`source-${key}`}>
+                <p>{body}</p>
+                <p className="zv-source-tip"><strong>Kitchen tip</strong> {tip}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="zv-source-art">
+          <img src={resolveBundledModuleSrc(cards[active ?? 0].image)} alt="" decoding="async" loading="lazy" />
+        </div>
+      </div>
+    </section>
   );
 }
 
-const styles = StyleSheet.create({
-  reveal: { width: "100%" },
-  pad: { paddingTop: 88, paddingBottom: 88 },
-  padMobile: {
-    paddingTop: spacing.lg + 4,
-    paddingBottom: spacing.lg + 4,
-  },
-  inner: {
-    width: "100%",
-    maxWidth: 1280,
-    alignSelf: "center",
-    gap: 40,
-  },
-  innerMobile: { gap: spacing.md },
-  titleMobile: {
-    fontFamily: FONT_HEADING,
-    fontSize: 26,
-    lineHeight: 32,
-    letterSpacing: -0.4,
-    textAlign: "center",
-  },
-  grid: {
-    flexDirection: "row",
-    flexWrap: "nowrap",
-    gap: 16,
-    width: "100%",
-  },
-  gridCell: { flex: 1, minWidth: 0 },
-  panel: {
-    flex: 1,
-    minWidth: 0,
-    aspectRatio: 0.72,
-    minHeight: 420,
-    borderRadius: 22,
-    overflow: "hidden",
-    position: "relative",
-    justifyContent: "flex-end",
-    backgroundColor: "#1A1208",
-    borderWidth: 1,
-    borderColor: "rgba(36, 68, 36, 0.12)",
-    ...Platform.select({
-      web: {
-        boxShadow: "0 18px 40px -24px rgba(36, 68, 36, 0.28)",
-        cursor: "default",
-      },
-      default: {},
-    }),
-  },
-  panelMobile: {
-    flex: 0,
-    width: "100%",
-    minHeight: 380,
-    height: 380,
-    aspectRatio: undefined,
-    borderRadius: 18,
-  },
-  panelImg: {
-    ...StyleSheet.absoluteFillObject,
-    width: "100%",
-    height: "100%",
-  },
-  scrim: {
-    ...StyleSheet.absoluteFillObject,
-    ...Platform.select({
-      web: {
-        backgroundImage:
-          "linear-gradient(180deg, rgba(14,16,10,0.06) 0%, rgba(14,16,10,0.18) 36%, rgba(14,16,10,0.78) 70%, rgba(14,16,10,0.94) 100%)",
-      },
-      default: { backgroundColor: "rgba(14,16,10,0.55)" },
-    }),
-  },
-  copy: {
-    zIndex: 2,
-    paddingHorizontal: 20,
-    paddingBottom: 22,
-    paddingTop: 56,
-    gap: 8,
-  },
-  copyMobile: {
-    paddingHorizontal: 18,
-    paddingBottom: 18,
-    paddingTop: 48,
-    gap: 6,
-  },
-  goldRule: {
-    width: 28,
-    height: 1.5,
-    backgroundColor: WP.gold.base,
-    marginBottom: 4,
-  },
-  panelTitle: {
-    fontFamily: FONT_HEADING,
-    fontSize: 22,
-    lineHeight: 27,
-    letterSpacing: -0.35,
-    color: WP.cream,
-  },
-  panelTitleMobile: { fontSize: 21, lineHeight: 26 },
-  panelBody: {
-    fontFamily: fonts.regular,
-    fontSize: 14,
-    lineHeight: 21,
-    color: "rgba(250, 248, 244, 0.88)",
-  },
-  panelBodyMobile: { fontSize: 13.5, lineHeight: 20 },
-});
+injectWebCssOnce("zeevan-source", `
+.zv-source {
+  --rule: #fff9eb40;
+  --warm: #f5d490;
+  background: #183c2b;
+  color: #fff9eb;
+  margin-top: clamp(32px, 4vw, 64px);
+  font: 400 16px/1.5 ${WEB_FONT_STACK_BODY};
+}
+.zv-source[data-dark=true] { background: #102619; }
+.zv-source-inner {
+  box-sizing: border-box; width: 100%; max-width: 1360px; margin: auto;
+  padding: clamp(40px, 5vw, 80px) clamp(24px, 5.6vw, 80px);
+  display: grid; grid-template-columns: 1fr 1.05fr; gap: 8%;
+}
+.zv-source-label {
+  font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .18em;
+  color: var(--warm); display: flex; align-items: center; gap: 12px;
+}
+.zv-source-label::before { content: ""; width: 34px; height: 1px; background: currentColor; }
+.zv-source h2 {
+  font: 600 clamp(32px, 3.15vw, 46px)/1.08 ${WEB_FONT_STACK_DISPLAY};
+  letter-spacing: -.035em; text-wrap: balance; margin: 14px 0 28px;
+}
+.zv-source-row { border-top: 1px solid var(--rule); }
+.zv-source-row:last-child { border-bottom: 1px solid var(--rule); }
+.zv-source-row h3 { margin: 0; }
+.zv-source-row button {
+  width: 100%; display: flex; gap: 16px; padding: 18px 0; align-items: center;
+  font: 600 clamp(18px, 1.6vw, 24px)/1.3 ${WEB_FONT_STACK_DISPLAY}; letter-spacing: -.02em;
+  color: inherit; background: none; border: 0; text-align: left; cursor: pointer;
+}
+.zv-source-row button:focus-visible { outline: 2px solid var(--warm); outline-offset: 2px; }
+.zv-source-row button:hover, .zv-source-row span { color: var(--warm); }
+.zv-source-row span:first-child { font: 600 15px ${WEB_FONT_STACK_BODY}; width: 20px; flex: none; }
+.zv-expand { display: grid; place-items: center; margin-left: auto; width: 16px; height: 16px; }
+.zv-expand::before, .zv-expand::after {
+  content: ""; grid-area: 1/1; width: 16px; height: 1.5px; background: currentColor;
+}
+.zv-expand::after { transform: rotate(90deg); transition: transform .2s; }
+.zv-source-row [aria-expanded=true] .zv-expand::after { transform: rotate(0); }
+.zv-source p { margin: -5px 26px 20px 36px; opacity: .85; text-wrap: pretty; }
+.zv-source .zv-source-tip { border-left:2px solid var(--warm); padding-left:14px; opacity:1; }
+.zv-source-tip strong { display:block; color:var(--warm); margin-bottom:4px; }
+.zv-source-art { position: relative; overflow: hidden; border-radius: 20px; background: var(--rule); }
+.zv-source-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 899px) {
+  .zv-source-inner { padding-inline: 4vw; }
+}
+@media (max-width: 759px) {
+  .zv-source { margin-top:8px; }
+  .zv-source-inner { grid-template-columns: 1fr; gap: 24px; padding-block: 32px; }
+  .zv-source-art { grid-row: 1; height: clamp(180px, 57vw, 300px); border-radius: 16px; }
+  .zv-source h2 { font-size: 29px; margin: 10px 0 22px; }
+  .zv-source-row button { padding: 16px 0; scroll-margin-top:80px; }
+  .zv-source p { font-size: 15px; }
+}
+@media (max-width: 679px) {
+  .zv-source-inner { padding-inline: max(16px, 4.6vw); }
+}
+`);

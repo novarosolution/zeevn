@@ -5,6 +5,13 @@
  */
 import { KANKREG_PALETTE, ZEEVAN_GOLD, ZEEVAN_GREEN } from "./kankregWeb";
 
+/** Align React Native Web sections with the hero and category grid in pantryStyles.web. */
+export function webHomeGutter(width) {
+  if (width < 680) return Math.max(16, width * 0.046);
+  if (width < 900) return width * 0.04;
+  return Math.min(80, width * 0.056);
+}
+
 export const WP = {
   gold: {
     base: ZEEVAN_GOLD.base,

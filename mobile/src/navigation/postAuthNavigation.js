@@ -1,3 +1,4 @@
+import { afterWebSignIn } from "./webPaths";
 import { Platform } from "react-native";
 import {
   isDeliveryLocationConfirmed,
@@ -6,15 +7,11 @@ import {
 
 /**
  * After sign-in / register on native: show Find Location when delivery spot
- * isn't confirmed yet; otherwise land on Home. Web always goes Home.
+ * isn't confirmed yet. Web restores a permitted destination after sign-in.
  */
-export async function resetNavigationAfterAuth(navigation, user) {
-  if (Platform.OS === "web" && user?.isAdmin) {
-    navigation.reset({ index: 0, routes: [{ name: "AdminDashboard" }] });
-    return;
-  }
+export async function resetNavigationAfterAuth(navigation, user, params) {
   if (Platform.OS === "web") {
-    navigation.reset({ index: 0, routes: [{ name: "Home" }] });
+    navigation.reset({ index: 0, routes: [afterWebSignIn(user, params)] });
     return;
   }
 

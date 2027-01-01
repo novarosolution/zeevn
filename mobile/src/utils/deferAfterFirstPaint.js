@@ -9,7 +9,9 @@ import { InteractionManager, Platform } from "react-native";
 export function deferAfterFirstPaint(fn, { timeoutMs = 2500 } = {}) {
   let cancelled = false;
   const run = () => {
-    if (!cancelled) fn();
+    if (cancelled) return;
+    cancelled = true;
+    fn();
   };
 
   if (Platform.OS === "web" && typeof requestIdleCallback === "function") {

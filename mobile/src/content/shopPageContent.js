@@ -2,7 +2,7 @@
  * Shop page — copy, filters, layout & collection defaults.
  * @see screens/ShopScreen.js and components/shop/*
  */
-import { ZEEVAN_PRODUCT_LINES } from "./zeevanCatalogContent";
+import { ZEEVAN_PRODUCT_LINES } from "./zeevanCatalogContent.js";
 
 const LINE_PILLS = ZEEVAN_PRODUCT_LINES.map((line) => line.shopPill);
 
@@ -32,7 +32,7 @@ export const SHOP_SCREEN_UI = {
   pageEyebrow: "The pantry",
   pageTitle: "Shop",
   pageTitleWide: "Shop",
-  pageSubtitle: "Ghee, oil, masala & honey — chosen slowly.",
+  pageSubtitle: "Browse ghee, cooking oils, masala and honey.",
   searchPlaceholder: "Search ghee, oil, masala, honey…",
   refineTitle: "Filters",
   resetFilters: "Clear",
@@ -82,7 +82,7 @@ export const SHOP_SCREEN_UI = {
   features: [],
   deliveryNote: "",
   layout: {
-    showPageHeader: false,
+    showPageHeader: true,
     showPageSubtitle: false,
     showCatalogHero: false,
     showFeaturesStrip: false,

@@ -89,6 +89,7 @@ const AuthInput = forwardRef(function AuthInput(
             blurOnSubmit={blurOnSubmit}
             editable={editable}
             accessibilityLabel={label}
+            {...(Platform.OS === "web" ? { "aria-invalid": Boolean(invalid) } : {})}
             style={[styles.input, type.ui(16.5, "semibold", c.ink), inputOutlineWeb]}
           />
         </View>

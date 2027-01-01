@@ -29,6 +29,7 @@ import { KankregPageFooter } from "./KankregPageScaffold";
 export default function KankregScrollPage({
   children,
   showFooter,
+  showCertifications = true,
   scrollVariant = "page",
   topInsetOwner = "scroll",
   flushNativeGutter = scrollVariant === "page" || scrollVariant === "inner",
@@ -164,7 +165,7 @@ export default function KankregScrollPage({
       {...scrollProps}
     >
       {children}
-      {showSiteFooter ? <KankregPageFooter /> : null}
+      {showSiteFooter ? <KankregPageFooter showCertifications={showCertifications} /> : null}
     </MotionScrollView>
   );
 }

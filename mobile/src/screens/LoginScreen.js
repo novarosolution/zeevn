@@ -13,7 +13,6 @@ import AuthGuestLink from "../components/auth/AuthGuestLink";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { AUTH_UI } from "../content/appContent";
-import { useKankregLayout } from "../theme/kankregBreakpoints";
 import { panelOut } from "../theme/motion";
 import { AUTH_PANEL_IN } from "../components/auth/authMotion";
 import { adminScrollPaddingBottom, customerScrollFill } from "../theme/screenLayout";
@@ -26,18 +25,17 @@ import {
   isGoogleSignInConfigured,
 } from "../services/oauthSignIn";
 
-export default function LoginScreen({ navigation }) {
+export default function LoginScreen({ navigation, route }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const emailRef = useRef(null);
   const [badField, setBadField] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const passwordRef = useRef(null);
   const { loginWithCredentials } = useAuth();
   const { showToast } = useToast();
-  const { useAuthSplit } = useKankregLayout();
   const insets = useSafeAreaInsets();
-  const split = useAuthSplit && Platform.OS === "web";
 
   const oauthReady = isGoogleSignInConfigured() || isAppleSignInConfigured();
 
@@ -47,16 +45,19 @@ export default function LoginScreen({ navigation }) {
   };
 
   const handleLogin = async () => {
+    if (isSubmitting) return;
     const emailErr = validateLoginEmail(email);
     if (emailErr) {
       setError(emailErr);
       setBadField("email");
+      emailRef.current?.focus();
       return;
     }
     const passErr = validateLoginPassword(password);
     if (passErr) {
       setError(passErr);
       setBadField("password");
+      passwordRef.current?.focus();
       return;
     }
     try {
@@ -65,13 +66,28 @@ export default function LoginScreen({ navigation }) {
       setBadField("");
       const nextUser = await loginWithCredentials({ email: normalizeEmail(email), password });
       showToast({ type: "success", title: "Welcome back", message: "You're signed in.", duration: 2200 });
-      await resetNavigationAfterAuth(navigation, nextUser);
+      await resetNavigationAfterAuth(navigation, nextUser, route?.params);
     } catch (err) {
       setError(err.message || "Unable to login. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  if (Platform.OS === "web") {
+    const WebAuthPage = require("../components/auth/WebAuthPage.web").default;
+    return (
+      <WebAuthPage navigation={navigation} params={route?.params} busy={isSubmitting}
+        error={error} badField={badField} clearError={clearError} onSubmit={handleLogin}
+        fields={{
+          email: [email, setEmail, emailRef],
+          password: [password, setPassword, passwordRef],
+        }}
+        social={oauthReady && (
+          <AuthSocialButtons onSuccess={(user) => resetNavigationAfterAuth(navigation, user, route?.params)} />
+        )} />
+    );
+  }
 
   const form = (
     <AuthFormShell
@@ -80,15 +96,16 @@ export default function LoginScreen({ navigation }) {
       title={AUTH_UI.loginTitle}
       subtitle={AUTH_UI.loginSubtitle}
       formEyebrow={AUTH_UI.loginFormEyebrow}
-      compact={!split}
+      compact
       socialSlot={
         oauthReady ? (
-          <AuthSocialButtons onSuccess={(user) => resetNavigationAfterAuth(navigation, user)} />
+          <AuthSocialButtons onSuccess={(user) => resetNavigationAfterAuth(navigation, user, route?.params)} />
         ) : null
       }
       footerSlot={<AuthGuestLink onPress={() => navigation.navigate("Home")} />}
     >
       <AuthInput
+        ref={emailRef}
         label={AUTH_UI.fields.email.label}
         placeholder={AUTH_UI.fields.email.placeholder}
         value={email}
@@ -120,7 +137,7 @@ export default function LoginScreen({ navigation }) {
         secure
         invalid={badField === "password"}
         autoCapitalize="none"
-        autoComplete="password"
+        autoComplete={Platform.OS === "web" ? "current-password" : "password"}
         textContentType="password"
         returnKeyType="done"
         onSubmitEditing={handleLogin}
@@ -145,20 +162,13 @@ export default function LoginScreen({ navigation }) {
         <KankregScrollPage
           scrollVariant="auth"
           showFooter={false}
-          flushNativeGutter={Platform.OS !== "web"}
-          flushWebGutter={!useAuthSplit}
+          flushNativeGutter
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={
-            Platform.OS !== "web"
-              ? { flexGrow: 1, paddingBottom: adminScrollPaddingBottom(insets), paddingHorizontal: 0, paddingTop: 0 }
-              : !useAuthSplit
-                ? { flexGrow: 1, paddingBottom: spacing.xl, paddingTop: 0 }
-                : { paddingBottom: spacing.xxl + spacing.lg }
-          }
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: adminScrollPaddingBottom(insets), paddingHorizontal: 0, paddingTop: 0 }}
           keyboardShouldPersistTaps="handled"
         >
           <AuthScreenBody
-            artSubtitle={AUTH_UI.loginSubtitle}
+            artSubtitle=""
             form={form}
             styles={styles}
             mode="login"

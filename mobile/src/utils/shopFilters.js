@@ -1,7 +1,8 @@
-import { formatINR } from "./currency";
-import { matchProductLinePill } from "../content/zeevanCatalogContent";
-import { SHOP_PRICE_PRESETS } from "../content/shopPageContent";
-import { getShopCatalogProducts, isProductComingSoon } from "./productAvailability";
+import { plainOilWord } from "./displayText.js";
+import { formatINR } from "./currency.js";
+import { matchProductLinePill } from "../content/zeevanCatalogContent.js";
+import { SHOP_PRICE_PRESETS } from "../content/shopPageContent.js";
+import { getShopCatalogProducts, isProductComingSoon } from "./productAvailability.js";
 
 export { SHOP_PRICE_PRESETS };
 
@@ -63,7 +64,11 @@ export function getProductRating(product) {
 }
 
 export function getProductPrice(product) {
-  const value = Number(product?.price);
+  // Filters and sorting use the same starting price as the product tile.
+  const prices = Array.isArray(product?.variants)
+    ? product.variants.map((v) => Number(v?.price)).filter((n) => Number.isFinite(n) && n >= 0)
+    : [];
+  const value = prices.length ? Math.min(...prices) : Number(product?.price);
   return Number.isFinite(value) && value >= 0 ? value : 0;
 }
 
@@ -80,8 +85,8 @@ export function isProductPremium(product) {
 /** Catalog min/max for price slider labels. */
 export function getCatalogPriceBounds(products = []) {
   const prices = (Array.isArray(products) ? products : [])
-    .map(getProductPrice)
-    .filter((n) => n > 0);
+    .flatMap((p) => p?.variants?.length ? p.variants.map((v) => Number(v.price)) : [getProductPrice(p)])
+    .filter((n) => Number.isFinite(n) && n > 0);
   if (!prices.length) {
     return { min: 500, max: 8000 };
   }
@@ -136,24 +141,36 @@ function matchPriceRange(product, minPrice, maxPrice) {
   return true;
 }
 
-/** Case-insensitive name / category / tag match for shop search. */
+function normalizeSearchText(value) {
+  return plainOilWord(String(value || "").toLowerCase())
+    .toLowerCase()
+    .replace(/ઘી|घी/g, "ghee")
+    .replace(/મધ|शहद/g, "honey")
+    .replace(/મસાલા|मसाला/g, "masala")
+    .replace(/(\d)\s+(?=(?:ml|kg|g|l)\b)/g, "$1")
+    .trim();
+}
+
+/** Match words in any order, including pack sizes and local terms for oil. */
 export function matchShopSearchQuery(product, query = "") {
-  const q = String(query || "").trim().toLowerCase();
+  const q = normalizeSearchText(query);
   if (!q) return true;
 
   const tags = Array.isArray(product?.tags) ? product.tags : [];
-  const haystack = [
+  const fields = [
     product?.name,
     product?.description,
     product?.category,
     product?.productType,
     product?.sku,
+    product?.unit,
+    ...(Array.isArray(product?.variants) ? product.variants.map((v) => v?.label) : []),
     ...tags,
   ]
     .flatMap((value) => (Array.isArray(value) ? value : [value]))
     .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
+    .join(" ");
+  const haystack = normalizeSearchText(fields);
 
   return q.split(/\s+/).every((token) => haystack.includes(token));
 }
@@ -165,6 +182,24 @@ function getProductSortTime(product) {
   const order = Number(product?.homeOrder);
   if (Number.isFinite(order)) return order;
   return 0;
+}
+
+/** Search, price and sorting on the web apply to the same pack. Keep the
+ * original catalogue object intact for product links and the shopping bag. */
+export function getShopPackResults(products, filters = {}) {
+  const { minPrice, maxPrice, searchQuery } = filters;
+  const candidates = [];
+  for (const product of getShopCatalogProducts(products)) {
+    const variants = Array.isArray(product.variants) ? product.variants : [];
+    const packs = variants.filter((pack) => {
+      const choice = { ...product, variants: [pack], unit: pack.label };
+      return matchPriceRange(choice, minPrice, maxPrice) && matchShopSearchQuery(choice, searchQuery);
+    });
+    if (variants.length && !packs.length) continue;
+    packs.sort((a, b) => Number(a.price) - Number(b.price));
+    candidates.push({ ...product, product, variants: packs });
+  }
+  return applyShopFilters(candidates, filters).map(({ product, variants }) => ({ product, packs: variants }));
 }
 
 /**
@@ -246,7 +281,7 @@ export function hasActiveShopFilters({
   );
 }
 
-export { getHomeCatalogProducts } from "./productAvailability";
+export { getHomeCatalogProducts } from "./productAvailability.js";
 
 export function countShopFilterBadge({
   pill = "All",
@@ -265,4 +300,19 @@ export function countShopFilterBadge({
   if (sortKey !== "featured") n += 1;
   if (String(searchQuery || "").trim()) n += 1;
   return n;
+}
+
+// Only compare a single, explicit weight or volume. Combos and counts have no
+// reliable denominator and should keep the plain pack price.
+export function packUnitPrice(price, size) {
+  const match = String(size || "").trim().toLowerCase()
+    .match(/^(\d+(?:\.\d+)?)\s*(ml|l|ltr|litre|liter|g|gm|kg)$/);
+  if (!match || !Number.isFinite(price) || price <= 0) return "";
+  const [, amount, unit] = match;
+  const weight = ["g", "gm", "kg"].includes(unit);
+  const units = Number(amount) * (["ml", "g", "gm"].includes(unit) ? 1 : 1000);
+  if (!units || !Number.isFinite(units)) return "";
+  const value = price * 100 / units;
+  if (!Number.isFinite(value) || value < 0.01) return "";
+  return "₹" + value.toLocaleString("en-IN", { maximumFractionDigits: 2 }) + " / 100 " + (weight ? "g" : "ml");
 }

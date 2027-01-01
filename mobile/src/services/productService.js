@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
 import { plainOilWord, plainProductName } from "../utils/displayText";
+import { getApiBaseUrl } from "./apiBase";
 import { apiGet, apiPost } from "./apiClient";
 import { parseCatalogBoolean } from "../utils/catalogBoolean";
 import { normalizeHeroSubtitle, normalizeHeroTitle } from "../utils/homeMarketingCopy";
@@ -121,13 +122,15 @@ export function normalizeProduct(raw) {
     mrp,
     image: primaryImage,
     images: packagingUri
-      ? [packagingUri]
+      ? Platform.OS === "web" && Array.isArray(raw.images)
+        ? [...new Set([packagingUri, ...raw.images.slice(1).filter(Boolean)])]
+        : [packagingUri]
       : Array.isArray(raw.images) && raw.images.length
         ? raw.images
         : primaryImage
           ? [primaryImage]
           : [],
-    lifestyleImage: packagingUri
+    lifestyleImage: packagingUri && Platform.OS !== "web"
       ? packagingUri
       : String(raw.lifestyleImage ?? "").trim(),
     category: plainOilWord(String(raw.category ?? "").trim()) || "General",
@@ -180,12 +183,27 @@ export function normalizeProduct(raw) {
   };
 }
 
-export async function getProducts({ preferCache = false } = {}) {
+// Never mix example records into the API, the disk cache, or a published build.
+export function isLocalWebPreview() {
+  if (typeof __DEV__ === "undefined" || !__DEV__ || Platform.OS !== "web" || typeof window === "undefined") return false;
+  const loopback = ["localhost", "127.0.0.1", "[::1]"];
+  return loopback.includes(window.location.hostname) && loopback.includes(new URL(getApiBaseUrl()).hostname);
+}
+
+export async function getProducts(options = {}) {
+  const list = await loadCatalog(options);
+  if (typeof __DEV__ !== "undefined" && __DEV__ && !list.length && isLocalWebPreview()) {
+    return require("../content/localDemoProducts").LOCAL_DEMO_PRODUCTS.map(normalizeProduct);
+  }
+  return list;
+}
+
+async function loadCatalog({ preferCache = false, force = false } = {}) {
   const now = Date.now();
-  if (productsCache.data && now - productsCache.fetchedAt < PRODUCTS_CACHE_TTL_MS) {
+  if (!force && productsCache.data && (productsCache.data.length || !isLocalWebPreview()) && now - productsCache.fetchedAt < PRODUCTS_CACHE_TTL_MS) {
     return productsCache.data;
   }
-  if (preferCache && productsCache.data?.length) {
+  if (!force && preferCache && productsCache.data?.length) {
     refreshProductsInBackground();
     return productsCache.data;
   }
@@ -193,89 +211,50 @@ export async function getProducts({ preferCache = false } = {}) {
     return productsCache.promise;
   }
 
-  productsCache.promise = (async () => {
-    const disk = await readCatalogDiskCache();
-    if (disk?.products?.length && !productsCache.data) {
-      productsCache = {
-        data: disk.products.map(normalizeProduct),
-        fetchedAt: disk.savedAt || Date.now(),
-        promise: null,
-      };
+  // Keep a single in-flight request for home, shop and the idle prefetch.
+  // All callers receive the same fallback if the network is offline.
+  const cache = productsCache;
+  cache.promise = (async () => {
+    try {
+      const data = await apiGet("/products", publicApi);
+      if (!Array.isArray(data)) throw new Error("Invalid catalog response");
+      const list = data.map(normalizeProduct);
+      if (productsCache === cache) {
+        cache.data = list;
+        cache.fetchedAt = Date.now();
+        writeCatalogDiskCache({ products: list, homeView: homeViewCache.data }).catch(() => {});
+      }
+      return list;
+    } catch (error) {
+      if (cache.data?.length) return cache.data;
+      const disk = await readCatalogDiskCache();
+      if (!disk?.products?.length) throw error;
+      cache.data = disk.products.map(normalizeProduct);
+      cache.fetchedAt = disk.savedAt;
+      return cache.data;
+    } finally {
+      cache.promise = null;
     }
-    const data = await apiGet("/products", publicApi);
-    const list = Array.isArray(data) ? data : [];
-    const normalized = list.map(normalizeProduct);
-    productsCache = {
-      data: normalized,
-      fetchedAt: Date.now(),
-      promise: null,
-    };
-    const homeView = homeViewCache.data || disk?.homeView || null;
-    writeCatalogDiskCache({ products: normalized, homeView }).catch(() => {});
-    return normalized;
   })();
-
-  try {
-    return await productsCache.promise;
-  } catch (error) {
-    productsCache.promise = null;
-    if (productsCache.data?.length) {
-      return productsCache.data;
-    }
-    const disk = await readCatalogDiskCache();
-    if (disk?.products?.length) {
-      const normalized = disk.products.map(normalizeProduct);
-      productsCache = {
-        data: normalized,
-        fetchedAt: disk.savedAt || Date.now(),
-        promise: null,
-      };
-      return normalized;
-    }
-    throw error;
-  }
+  return cache.promise;
 }
 
 function refreshProductsInBackground() {
-  if (productsCache.promise) return;
-  productsCache.promise = (async () => {
-    try {
-      const data = await apiGet("/products", publicApi);
-      const list = Array.isArray(data) ? data : [];
-      const normalized = list.map(normalizeProduct);
-      productsCache = {
-        data: normalized,
-        fetchedAt: Date.now(),
-        promise: null,
-      };
-      writeCatalogDiskCache({
-        products: normalized,
-        homeView: homeViewCache.data,
-      }).catch(() => {});
-      return normalized;
-    } finally {
-      productsCache.promise = null;
-    }
-  })();
+  if (!productsCache.promise) getProducts().catch(() => {});
 }
 
 export async function hydrateCatalogFromDisk() {
   const disk = await readCatalogDiskCache();
   if (!disk?.products?.length) return null;
-  const normalized = disk.products.map(normalizeProduct);
-  productsCache = {
-    data: normalized,
-    fetchedAt: disk.savedAt || Date.now(),
-    promise: null,
-  };
-  if (disk.homeView) {
-    homeViewCache = {
-      data: normalizeHomeViewConfig(disk.homeView),
-      fetchedAt: disk.savedAt || Date.now(),
-      promise: null,
-    };
+  if (!productsCache.data || productsCache.fetchedAt < disk.savedAt) {
+    productsCache.data = disk.products.map(normalizeProduct);
+    productsCache.fetchedAt = disk.savedAt;
   }
-  return { products: normalized, homeView: homeViewCache.data };
+  if (disk.homeView && !homeViewCache.data) {
+    homeViewCache.data = normalizeHomeViewConfig(disk.homeView);
+    homeViewCache.fetchedAt = disk.savedAt;
+  }
+  return { products: productsCache.data, homeView: homeViewCache.data };
 }
 
 export function prefetchCatalogData() {
@@ -301,6 +280,10 @@ export function invalidateProductsCache() {
 export async function getProductById(id, { fresh = false } = {}) {
   const key = String(id || "").trim();
   if (!key) return null;
+
+  if (key.startsWith("demo-") && isLocalWebPreview()) {
+    return (await getProducts()).find((item) => item.id === key && item.isLocalDemo) || null;
+  }
 
   if (!fresh) {
     const allProducts = await getProducts();
@@ -405,6 +388,8 @@ export async function getHomeViewConfig({ preferCache = false, force = false } =
       writeCatalogDiskCache({
         products: productsCache.data,
         homeView: normalized,
+        // A layout refresh must not extend the lifetime of stale stock and prices.
+        savedAt: productsCache.fetchedAt,
       }).catch(() => {});
       return normalized;
     } catch {

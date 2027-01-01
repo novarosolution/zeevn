@@ -131,6 +131,7 @@ export default function WebLineFocusSection({
                   quantity={getItemQuantity(item.id)}
                   styles={homeGridStyles}
                   isOutOfStock={flags.isOutOfStock}
+                  isAvailableAtCounter={flags.isAvailableAtCounter}
                   isComingSoon={flags.isComingSoon}
                   comingSoonNote={flags.comingSoonNote}
                   onAddToCart={() => onAdd(item)}

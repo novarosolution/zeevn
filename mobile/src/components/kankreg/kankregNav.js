@@ -10,7 +10,7 @@ import {
 const ROUTE_GROUPS = {
   Home: ["Home"],
   Shop: ["Shop"],
-  About: ["About", "Privacy", "Terms"],
+  About: ["About"],
   Product: ["Product"],
   Cart: ["Cart"],
   Checkout: ["Checkout"],

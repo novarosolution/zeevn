@@ -102,6 +102,11 @@ function sanitizeRemoteApiUrl(raw) {
 }
 
 function getConfiguredApiUrl() {
+  // Let the local web preview use this Mac's API without redirecting phones or production.
+  if (Platform.OS === "web" && typeof __DEV__ !== "undefined" && __DEV__) {
+    const webApi = parseLocalApiUrl(process.env.EXPO_PUBLIC_WEB_API_URL);
+    if (webApi) return webApi;
+  }
   const raw = process.env.EXPO_PUBLIC_API_URL ?? Constants.expoConfig?.extra?.apiUrl;
   const local = parseLocalApiUrl(raw);
   if (local) return local;

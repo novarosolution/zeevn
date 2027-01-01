@@ -79,20 +79,17 @@ function healthPayload() {
   const dbOk = mongoose.connection.readyState === 1;
   const socketOk = Boolean(getIO());
   return {
-    ok: dbOk,
+    ok: dbOk && socketOk,
     db: dbOk ? "connected" : "disconnected",
     socket: socketOk ? "ready" : "not_ready",
+    revision: process.env.RENDER_GIT_COMMIT?.slice(0, 7),
     ts: new Date().toISOString(),
   };
 }
 
-app.get("/health", (req, res) => {
+app.get(["/health", "/api/health"], (req, res) => {
   const body = healthPayload();
-  res.status(body.ok ? 200 : 503).json(body);
-});
-app.get("/api/health", (req, res) => {
-  const body = healthPayload();
-  res.status(body.ok ? 200 : 503).json(body);
+  res.set("Cache-Control", "no-store").status(body.ok ? 200 : 503).json(body);
 });
 
 /* Register high-traffic routes directly (reliable on Express 5 + clear for debugging) */

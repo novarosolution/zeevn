@@ -2,15 +2,17 @@
 # Dashboard: https://dashboard.render.com
 services:
   - type: web
-    name: zeevn-api
+    name: zeevn
     runtime: node
+    plan: free
+    branch: main
     rootDir: backend
-    buildCommand: npm install
+    buildCommand: npm ci
     startCommand: npm start
-    healthCheckPath: /
+    healthCheckPath: /health
     envVars:
       - key: NODE_VERSION
-        value: "20"
+        value: "22"
       - key: MONGO_URI
         sync: false
       - key: JWT_SECRET

@@ -15,16 +15,19 @@ function normalizeMongoUri(uri) {
 }
 
 async function connectDB() {
+  if (process.env.RENDER && !process.env.MONGO_URI?.trim()) {
+    throw new Error("MONGO_URI is required on Render.");
+  }
   const rawUri = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/zeevan";
   const mongoUri = normalizeMongoUri(rawUri);
   if (mongoUri !== rawUri) {
-    console.warn(`MongoDB URI normalized for database name casing (${rawUri} → ${mongoUri})`);
+    console.warn("MongoDB database name normalized.");
   }
 
   let lastErr;
   for (let i = 1; i <= 8; i += 1) {
     try {
-      const connection = await mongoose.connect(mongoUri, {
+      await mongoose.connect(mongoUri, {
         serverSelectionTimeoutMS: 8000,
         socketTimeoutMS: 45000,
         heartbeatFrequencyMS: 10000,
@@ -36,17 +39,17 @@ async function connectDB() {
         console.log("MongoDB reconnected.");
       });
       mongoose.connection.on("error", (err) => {
-        console.error("MongoDB error:", err.message);
+        console.error("MongoDB error:", err.name, err.code);
       });
-      console.log(`MongoDB connected: ${connection.connection.host}`);
+      console.log("MongoDB connected.");
       return;
     } catch (error) {
       lastErr = error;
-      console.error(`MongoDB connection error (try ${i}/8): ${error.message}`);
+      console.error(`MongoDB connection error (try ${i}/8):`, error.name, error.code);
       await new Promise((r) => setTimeout(r, 1500));
     }
   }
-  console.error(`MongoDB connection error: ${lastErr?.message || "unknown"}`);
+  console.error("MongoDB failed to connect:", lastErr?.name, lastErr?.code);
   process.exit(1);
 }
 

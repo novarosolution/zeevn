@@ -50,3 +50,7 @@ landing/node_modules/
 *.ppk
 zeevan.pem
 landing/.next/
+
+# Private Play Store captures and local editor sessions
+/.zeevan-private/
+/.refact/

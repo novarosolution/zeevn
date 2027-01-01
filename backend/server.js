@@ -126,6 +126,7 @@ app.use(notFound);
 app.use(errorHandler);
 
 const PORT = process.env.PORT || 5001;
+const bindAddress = process.env.ZEEVAN_LOCAL_ONLY === "1" ? "127.0.0.1" : "0.0.0.0";
 
 /**
  * Razorpay-backed orders are created with status `pending_payment` and a
@@ -154,8 +155,8 @@ async function start() {
       }
       reject(err);
     });
-    httpServer.listen(PORT, "0.0.0.0", () => {
-      console.log(`Zeevan API on port ${PORT} (listening on 0.0.0.0)`);
+    httpServer.listen(PORT, bindAddress, () => {
+      console.log(`Zeevan API on port ${PORT} (listening on ${bindAddress})`);
       console.log("Try: GET http://127.0.0.1:" + PORT + "/products");
       console.log("Live: WebSocket /socket.io");
       resolve();

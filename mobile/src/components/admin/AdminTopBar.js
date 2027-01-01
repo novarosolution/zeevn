@@ -27,7 +27,7 @@ export default function AdminTopBar({
   return (
     <View style={[styles.bar, compact && styles.barCompact]}>
       <View style={styles.titleCol}>
-        <Text style={styles.title} numberOfLines={1}>
+        <Text accessibilityRole="header" style={styles.title} numberOfLines={2}>
           {title}
         </Text>
         {subtitle ? (
@@ -40,6 +40,7 @@ export default function AdminTopBar({
         <Pressable
           style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
           onPress={cycleTheme}
+          accessibilityRole="button"
           accessibilityLabel={`Theme: ${mode}`}
         >
           <Ionicons name={themeIcon} size={16} color={chrome.inkSoft} />
@@ -48,8 +49,9 @@ export default function AdminTopBar({
           <Pressable
             style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
             onPress={onSearch}
+            accessibilityRole="button"
             accessibilityLabel="Search tools"
-            {...(Platform.OS === "web" ? { title: "Search (Ctrl K)" } : null)}
+            {...(Platform.OS === "web" ? { title: "Search tools (⌘ K or Ctrl K)" } : null)}
           >
             <Ionicons name="search-outline" size={16} color={chrome.inkSoft} />
           </Pressable>
@@ -58,6 +60,7 @@ export default function AdminTopBar({
           <Pressable
             style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
             onPress={onNotifications}
+            accessibilityRole="button"
             accessibilityLabel="Notifications"
           >
             <Ionicons name="notifications-outline" size={16} color={chrome.inkSoft} />
@@ -137,8 +140,8 @@ function createStyles(chrome) {
     },
     actionsCompact: { flexBasis: "100%", marginLeft: 0, justifyContent: "flex-start" },
     iconBtn: {
-      width: 34,
-      height: 34,
+      width: 42,
+      height: 42,
       borderRadius: 10,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: chrome.line,

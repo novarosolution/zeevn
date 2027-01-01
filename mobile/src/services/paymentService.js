@@ -177,6 +177,14 @@ export async function openRazorpayCheckout({ order, razorpayKeyId, user, themeCo
 
 /** Stay inside Zeevan — never open a new browser tab or Safari/Chrome. */
 export function openYoupiCheckout(order) {
+  // On web only the reference may appear in history. The payment page
+  // reads the selected pending order back from the signed-in account.
+  if (Platform.OS === "web") {
+    const orderId = String(order?._id || order?.id || "");
+    if (!orderId) throw new Error("Open My orders to retry payment.");
+    safeNavigate("YoupiCheckout", { orderId });
+    return { status: "embedded" };
+  }
   const youpi = order?.youpi || {};
   const upiUri = String(youpi.upiUri || "").trim();
   const vpa = String(youpi.vpa || "8320631598@ybl").trim();

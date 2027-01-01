@@ -38,7 +38,7 @@ module.exports = {
     ios: {
       ...expo.ios,
       // Native projects still use this id; display name / icons are Zeevan.
-      bundleIdentifier: "com.novarosolution.kankreg",
+      bundleIdentifier: "com.novarosolution.zeevan",
       usesAppleSignIn: true,
       infoPlist: {
         ...expo.ios?.infoPlist,
@@ -49,7 +49,7 @@ module.exports = {
     },
     android: {
       ...expo.android,
-      package: "com.novarosolution.kankreg",
+      package: "com.novarosolution.zeevan",
     },
     splash: {
       image: "./assets/splash-mark.png",

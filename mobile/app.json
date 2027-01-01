@@ -25,6 +25,7 @@
     },
     "android": {
       "predictiveBackGestureEnabled": false,
+      "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
         "foregroundImage": "./assets/app-icon-z-mark.png",
         "backgroundColor": "#0F3D24"
@@ -65,7 +66,10 @@
         "expo-build-properties",
         {
           "android": {
-            "usesCleartextTraffic": true
+            "usesCleartextTraffic": true,
+            "compileSdkVersion": 36,
+            "targetSdkVersion": 36,
+            "buildToolsVersion": "36.0.0"
           }
         }
       ],

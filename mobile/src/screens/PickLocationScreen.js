@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -41,7 +42,9 @@ export default function PickLocationScreen({ navigation, route }) {
   const startLat = route?.params?.latitude;
   const startLng = route?.params?.longitude;
   const applyLive = route?.params?.applyLive !== false;
-  const returnTo = route?.params?.returnTo;
+  const destination = route?.params?.returnTo;
+  const returnTo = Platform.OS !== "web" || ["Checkout", "Cart", "ManageAddress"].includes(destination)
+    ? destination : "ManageAddress";
   const returnParams = route?.params?.returnParams || {};
 
   const [latitude, setLatitude] = useState(validMapCoord(startLat) ? Number(startLat) : null);
@@ -61,7 +64,7 @@ export default function PickLocationScreen({ navigation, route }) {
   const eta = etaFromQuote(quote);
   const distance = quote?.distanceLabel || "";
   const preview = [
-    draft ? placeLabel(draft) : hasPin ? PICK_LOCATION_UI.hint : PICK_LOCATION_UI.hint,
+    draft ? placeLabel(draft) : hasPin ? "Finding this address…" : PICK_LOCATION_UI.hint,
     quote?.serviceable === false
       ? quote.message
       : [distance && `${distance} from shop`, eta].filter(Boolean).join(" · "),
@@ -71,15 +74,15 @@ export default function PickLocationScreen({ navigation, route }) {
 
   useEffect(() => {
     const q = query.trim();
-    if (q.length < 2) {
+    if (!showHits || q.length < 2) {
       setHits([]);
       setSearching(false);
       setShowHits(false);
       return undefined;
     }
     let cancelled = false;
+    setSearching(true);
     const t = setTimeout(async () => {
-      setSearching(true);
       try {
         const next = await searchPlaces(q);
         if (!cancelled) {
@@ -96,11 +99,11 @@ export default function PickLocationScreen({ navigation, route }) {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [query]);
+  }, [query, showHits]);
 
   useEffect(() => {
+    setQuote(null);
     if (!hasPin) {
-      setQuote(null);
       return undefined;
     }
     let cancelled = false;
@@ -119,25 +122,39 @@ export default function PickLocationScreen({ navigation, route }) {
     };
   }, [hasPin, latitude, longitude]);
 
-  // Opened on a saved pin: name the place right away instead of waiting for a tap on the map.
-  const namedStart = useRef(false);
+  // Resolve only the current pin. A late result from a previous tap must not replace it.
   useEffect(() => {
-    if (namedStart.current || !hasPin || draft) return undefined;
-    namedStart.current = true;
+    if (!hasPin || draft) return undefined;
     let cancelled = false;
     addressFromCoords(latitude, longitude)
       .then((place) => {
         if (!cancelled) setDraft((current) => current || place);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (cancelled) return;
+        setDraft({ latitude, longitude, label: "Selected place" });
+        setError("Pin selected. Search for the street if the address is missing.");
+      });
     return () => {
       cancelled = true;
     };
   }, [hasPin, draft, latitude, longitude]);
 
+  const returnWithPlace = params => {
+    // Reuse the form below the web map so unsaved fields survive picking or cancelling.
+    if (Platform.OS === "web" && navigation.popTo) {
+      const { routes, index } = navigation.getState();
+      if (routes[index - 1]?.name === returnTo) {
+        navigation.popTo(returnTo, params, { merge: true });
+        return;
+      }
+    }
+    navigation.navigate({ name: returnTo, params, merge: true });
+  };
+
   const goBack = () => {
     if (returnTo) {
-      navigation.navigate({ name: returnTo, params: returnParams, merge: true });
+      returnWithPlace(returnParams);
       return;
     }
     if (navigation.canGoBack()) navigation.goBack();
@@ -149,26 +166,24 @@ export default function PickLocationScreen({ navigation, route }) {
     if (validMapCoord(place.latitude)) setLatitude(Number(place.latitude));
     if (validMapCoord(place.longitude)) setLongitude(Number(place.longitude));
     setDraft(place);
+    setShowHits(false);
     setError("");
     setHits([]);
   };
 
-  const handleMapPick = async ({ latitude: lat, longitude: lng }) => {
+  const handleMapPick = ({ latitude: lat, longitude: lng }) => {
+    if (busy) return;
     setLatitude(lat);
     setLongitude(lng);
-    try {
-      const place = await addressFromCoords(lat, lng);
-      setDraft(place);
-      setError("");
-    } catch (err) {
-      setDraft({ latitude: lat, longitude: lng, label: "Selected place" });
-      setError(err.message || "Pin set. Search if the street is blank.");
-    }
+    setDraft(null);
+    setQuery("");
+    setShowHits(false);
+    setError("");
   };
 
   const handleHit = (place) => {
+    if (busy) return;
     setQuery(place.line1 || place.city || "");
-    setShowHits(false);
     setPlace(place);
   };
 
@@ -177,6 +192,7 @@ export default function PickLocationScreen({ navigation, route }) {
       setBusy(true);
       setError("");
       const place = await getCurrentAddressFromGPS();
+      setQuery("");
       setPlace(place);
     } catch (err) {
       setError(err.message || "Unable to get current location.");
@@ -199,11 +215,7 @@ export default function PickLocationScreen({ navigation, route }) {
           : await addressFromCoords(latitude, longitude);
       if (applyLive) await applyPlace(place);
       if (returnTo) {
-        navigation.navigate({
-          name: returnTo,
-          params: { ...returnParams, pickedPlace: place },
-          merge: true,
-        });
+        returnWithPlace({ ...returnParams, pickedPlace: place });
         return;
       }
       navigation.goBack();
@@ -259,7 +271,7 @@ export default function PickLocationScreen({ navigation, route }) {
           >
             <Ionicons name="chevron-back" size={22} color={c.textPrimary} />
           </Pressable>
-          <Text style={styles.title}>{PICK_LOCATION_UI.title}</Text>
+          <Text accessibilityRole="header" style={styles.title}>{PICK_LOCATION_UI.title}</Text>
           <View style={styles.back} />
         </View>
 
@@ -267,6 +279,8 @@ export default function PickLocationScreen({ navigation, route }) {
           <View style={styles.searchBox}>
             <Ionicons name="search" size={16} color={c.textMuted || FIGMA.inkFaint} />
             <TextInput
+              accessibilityLabel="Search for a delivery address"
+              onKeyPress={(event) => { if (event.nativeEvent.key === "Escape") setShowHits(false); }}
               value={query}
               onChangeText={(text) => {
                 setQuery(text);
@@ -280,13 +294,13 @@ export default function PickLocationScreen({ navigation, route }) {
               returnKeyType="search"
             />
             {query ? (
-              <Pressable onPress={() => setQuery("")} hitSlop={8} accessibilityRole="button">
+              <Pressable accessibilityLabel="Clear address search" onPress={() => setQuery("")} hitSlop={8} accessibilityRole="button">
                 <Ionicons name="close-circle" size={16} color={c.textMuted || FIGMA.inkFaint} />
               </Pressable>
             ) : null}
           </View>
           {showHits && query.trim().length >= 2 ? (
-            <View style={styles.hits}>
+            <ScrollView style={styles.hits} keyboardShouldPersistTaps="handled">
               {searching ? (
                 <Text style={styles.hitMeta}>{PICK_LOCATION_UI.searching}</Text>
               ) : hits.length === 0 ? (
@@ -295,6 +309,7 @@ export default function PickLocationScreen({ navigation, route }) {
                 hits.map((hit, index) => (
                   <Pressable
                     key={`${hit.latitude}-${hit.longitude}-${index}`}
+                    accessibilityRole="button"
                     onPress={() => handleHit(hit)}
                     style={({ pressed }) => [styles.hit, pressed && styles.pressed]}
                   >
@@ -310,7 +325,7 @@ export default function PickLocationScreen({ navigation, route }) {
                   </Pressable>
                 ))
               )}
-            </View>
+            </ScrollView>
           ) : null}
         </View>
 
@@ -328,11 +343,12 @@ export default function PickLocationScreen({ navigation, route }) {
         </View>
 
         <View style={styles.dock}>
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
           <Text style={styles.preview} numberOfLines={3}>
             {preview}
           </Text>
           <Pressable
+            accessibilityRole="button"
             onPress={handleGps}
             disabled={busy}
             style={({ pressed }) => [styles.gps, pressed && styles.pressed]}
@@ -412,8 +428,7 @@ function createStyles(c, isDark) {
       borderWidth: 1,
       borderColor: c.border || FIGMA.line,
       backgroundColor: isDark ? c.surface : "#fff",
-      overflow: "hidden",
-      maxHeight: 260,
+      maxHeight: 210,
     },
     hit: {
       flexDirection: "row",

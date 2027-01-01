@@ -7,7 +7,7 @@ Files in this folder. Do not put the signing key or its passwords in WhatsApp or
 | Item | Value / file |
 | --- | --- |
 | AAB | EAS production build (see below). Play will not take an APK. |
-| Package name | `com.novarosolution.kankreg` |
+| Package name | `com.novarosolution.zeevan` |
 | App name | Zeevan |
 | Icon 512×512 | `icon-512.png` |
 | Feature graphic 1024×500 | `feature-graphic-1024x500.png` (Play) |

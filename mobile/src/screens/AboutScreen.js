@@ -1,23 +1,16 @@
-import React, { useEffect, useRef, useState } from "react";
-import { Platform, StyleSheet } from "react-native";
+import React, { useEffect, useState } from "react";
+import { Platform } from "react-native";
 import CustomerScreenShell from "../components/CustomerScreenShell";
+import { getWebHeaderHeight } from "../theme/web";
 import BottomNavBar from "../components/BottomNavBar";
 import KankregScrollPage from "../components/kankreg/KankregScrollPage";
-import { KankregGrainOverlay, KankregPageWrap } from "../components/kankreg/KankregPageChrome";
-import AboutPremiumHero from "../components/about/AboutPremiumHero";
-import AboutPageLayout from "../components/about/AboutPageLayout";
-import AboutPageStory from "../components/about/AboutPageStory";
 import { StoreAbout } from "../components/store/entry";
 import { DEFAULT_HOME_VIEW_CONFIG, getHomeViewConfig } from "../services/productService";
 import { resolveAboutPageDisplay } from "../utils/homeViewMedia";
-import { ABOUT_PAGE_HEADER } from "../content/aboutPageContent";
 import { useKankregLayout } from "../theme/kankregBreakpoints";
-import { KANKREG_PAGE_SECTION_GAP } from "../theme/kankregScreenStyles";
-import { customerScrollFill } from "../theme/screenLayout";
 
 export default function AboutScreen({ navigation }) {
-  const { isMd, showMobileWebTabBar } = useKankregLayout();
-  const craftRef = useRef(null);
+  const { width, showMobileWebTabBar } = useKankregLayout();
   const [aboutSection, setAboutSection] = useState(DEFAULT_HOME_VIEW_CONFIG.aboutSection);
 
   useEffect(() => {
@@ -48,35 +41,14 @@ export default function AboutScreen({ navigation }) {
     );
   }
 
+  const WebStoryPage = require("../components/about/WebStoryPage.web").default;
   return (
     <CustomerScreenShell>
-      {Platform.OS === "web" ? <KankregGrainOverlay /> : null}
-      <KankregScrollPage scrollVariant="page" style={customerScrollFill}>
-        <AboutPremiumHero
-          eyebrow={about?.eyebrow || ABOUT_PAGE_HEADER.eyebrow}
-          title={about?.title || ABOUT_PAGE_HEADER.title}
-          subtitle={about?.pageLead || undefined}
-          pullQuote={about?.pullQuote || undefined}
-          navigation={navigation}
-          showBack={Platform.OS !== "web" || !isMd}
-        />
-        <KankregPageWrap style={styles.wrap}>
-          {about ? (
-            <AboutPageLayout about={about} navigation={navigation} craftRef={craftRef}>
-              <AboutPageStory about={about} hidePullQuote />
-            </AboutPageLayout>
-          ) : null}
-        </KankregPageWrap>
+      <KankregScrollPage scrollVariant="page"
+        contentContainerStyle={{ paddingTop: getWebHeaderHeight(width) + 1, paddingHorizontal: 0, gap: 0 }}>
+        <WebStoryPage about={about} navigation={navigation} />
       </KankregScrollPage>
-      {(Platform.OS !== "web" || showMobileWebTabBar) && <BottomNavBar />}
+      {showMobileWebTabBar && <BottomNavBar />}
     </CustomerScreenShell>
   );
 }
-
-const styles = StyleSheet.create({
-  wrap: {
-    gap: Math.max(12, KANKREG_PAGE_SECTION_GAP - 8),
-    paddingBottom: 8,
-    paddingTop: 4,
-  },
-});

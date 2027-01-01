@@ -444,7 +444,7 @@ function createSettingsStyles(c, shadowPremium, isDark, layoutFlags = {}) {
       bottom: 0,
       ...Platform.select({
         web: {
-          background: isDark
+          backgroundImage: isDark
             ? "linear-gradient(110deg, rgba(232,200,90,0) 30%, rgba(232,200,90,0.10) 50%, rgba(232,200,90,0) 70%)"
             : "linear-gradient(110deg, rgba(199,154,58,0) 30%, rgba(199,154,58,0.12) 50%, rgba(199,154,58,0) 70%)"},
         default: {}})},

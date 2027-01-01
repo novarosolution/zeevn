@@ -25,13 +25,13 @@ export const CartScreen = createLazyScreenDevSafe(
   { screenName: "CartScreen" }
 );
 export const ProfileScreen = createLazyScreenDevSafe(
-  () => require("../screens/ProfileScreen").default,
-  () => import("../screens/ProfileScreen"),
+  () => require("../screens/AccountScreen.web").default,
+  () => import("../screens/AccountScreen.web"),
   { screenName: "ProfileScreen" }
 );
 export const EditProfileScreen = createLazyScreenDevSafe(
-  () => require("../screens/EditProfileScreen").default,
-  () => import("../screens/EditProfileScreen"),
+  () => require("../screens/AccountScreen.web").default,
+  () => import("../screens/AccountScreen.web"),
   { screenName: "EditProfileScreen" }
 );
 export const OrderConfirmedScreen = createLazyScreenDevSafe(
@@ -55,8 +55,8 @@ export const RedeemRewardsScreen = createLazyScreenDevSafe(
   { screenName: "RedeemRewardsScreen" }
 );
 export const ManageAddressScreen = createLazyScreenDevSafe(
-  () => require("../screens/ManageAddressScreen").default,
-  () => import("../screens/ManageAddressScreen"),
+  () => require("../screens/AccountScreen.web").default,
+  () => import("../screens/AccountScreen.web"),
   { screenName: "ManageAddressScreen" }
 );
 export const PickLocationScreen = createLazyScreenDevSafe(
@@ -75,8 +75,8 @@ export const AboutScreen = createLazyScreenDevSafe(
   { screenName: "AboutScreen" }
 );
 export const LegalDocumentScreen = createLazyScreenDevSafe(
-  () => require("../screens/LegalDocumentScreen").default,
-  () => import("../screens/LegalDocumentScreen"),
+  () => require("../screens/LegalDocumentScreen.web").default,
+  () => import("../screens/LegalDocumentScreen.web"),
   { screenName: "LegalDocumentScreen" }
 );
 export const MyOrdersScreen = createLazyScreenDevSafe(
@@ -91,7 +91,7 @@ export const DeliveryDashboardScreen = createLazyScreenDevSafe(
 );
 export * from "./adminLazyScreens";
 export const YoupiCheckoutScreen = createLazyScreenDevSafe(
-  () => require("../screens/YoupiCheckoutScreen").default,
-  () => import("../screens/YoupiCheckoutScreen"),
+  () => require("../screens/YoupiCheckoutScreen.web").default,
+  () => import("../screens/YoupiCheckoutScreen.web"),
   { screenName: "YoupiCheckoutScreen" }
 );

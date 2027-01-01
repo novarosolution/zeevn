@@ -1,4 +1,4 @@
-package com.novarosolution.kankreg
+package com.novarosolution.zeevan
 
 import android.app.Application
 import android.content.res.Configuration

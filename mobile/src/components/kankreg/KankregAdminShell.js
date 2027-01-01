@@ -1,3 +1,4 @@
+import { toolScore, searchTools } from "../../utils/adminToolSearch";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useIsFocused } from "@react-navigation/native";
@@ -37,10 +38,8 @@ export default function KankregAdminShell({ navigation, route, title, subtitle, 
   const isNative = Platform.OS !== "web";
   const isPhone = isNative || isXs;
   const showSidebar = useSidebarLayout && Platform.OS === "web";
-  const showTopNavStrip = !showSidebar && Platform.OS === "web" && !isXs;
-  const showMobileNav = !showSidebar && !showTopNavStrip;
-  const isDashboard = current === "AdminDashboard";
-  const showBackLink = !isDashboard && isPhone && !showMobileNav;
+  const showMobileNav = isNative;
+  const showBackLink = !isNative && ["AdminOrderDetail", "AdminReturnDetail"].includes(current);
   const focused = useIsFocused();
 
   const chrome = useMemo(() => getAdminChrome(c, isDark), [c, isDark]);
@@ -101,7 +100,7 @@ export default function KankregAdminShell({ navigation, route, title, subtitle, 
     return NAV_GROUPS.map((group) => ({
       ...group,
       links: group.links.filter((link) =>
-        `${link.label} ${link.hint || ""} ${group.label}`.toLowerCase().includes(navQ)
+        toolScore({ ...link, group: group.label }, navQ) > 0
       ),
     })).filter((group) => group.links.length);
   }, [navQ]);
@@ -154,7 +153,8 @@ export default function KankregAdminShell({ navigation, route, title, subtitle, 
   }
 
   function renderLink(link, row = false) {
-    const on = current === link.key;
+    const page = current === "AdminOrderDetail" ? "AdminOrders" : current === "AdminReturnDetail" ? "AdminReturns" : current;
+    const on = page === link.key;
     return (
       <Pressable
         key={link.key}
@@ -207,10 +207,22 @@ export default function KankregAdminShell({ navigation, route, title, subtitle, 
         <AdminInput
           value={navQuery}
           onChangeText={setNavQuery}
-          placeholder={Platform.OS === "web" ? "Find a tool…  (Ctrl K)" : "Find a tool…"}
+          placeholder="Find a tool…  ⌘ / Ctrl K"
+          accessibilityLabel="Filter admin navigation"
+          onSubmitEditing={() => {
+            const top = navQ && searchTools(FLAT_LINKS.filter((link) => !link.href), navQ)[0];
+            if (top) openAdminNavLink(stackNav, top);
+          }}
           icon="search-outline"
           autoCapitalize="none"
         />
+        {navQ ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Clear tool search"
+            onPress={() => setNavQuery("")} style={styles.searchReset}>
+            <Text style={{ color: chrome.inkSoft }}>{filteredGroups.reduce((total, group) => total + group.links.length, 0)} results</Text>
+            <Text style={{ color: chrome.linkOnText, fontFamily: ADMIN_FONT.semibold }}>Clear</Text>
+          </Pressable>
+        ) : null}
       </View>
       <ScrollView
         style={styles.sideScroll}
@@ -253,23 +265,31 @@ export default function KankregAdminShell({ navigation, route, title, subtitle, 
     </View>
   ) : null;
 
-  const topNavStrip = showTopNavStrip ? (
-    <View style={[styles.sideRow, styles.topNavStrip, { backgroundColor: palette.sideBg }]}>
-      <Text style={styles.brandRowLabel} numberOfLines={1}>
-        Zeevan
-      </Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.sideScrollContent}>
-        {FLAT_LINKS.map((link) => renderLink(link, true))}
-        <Pressable
-          onPress={() => stackNav.navigate("Home")}
-          style={({ pressed }) => [styles.exitStoreRow, pressed && styles.sideLinkPressed]}
-          accessibilityRole="button"
-          accessibilityLabel="Exit to store"
-        >
-          <Ionicons name="storefront-outline" size={14} color={KANKREG_PALETTE.goldDeep} />
-          <Text style={styles.exitStoreText}>Store</Text>
-        </Pressable>
-      </ScrollView>
+  // Narrow web screens keep the common tasks in reach. Everything else is in the searchable picker.
+  const topNavStrip = !isNative && !showSidebar ? (
+    <View style={[styles.quickNav, { backgroundColor: chrome.topBarBg, borderBottomColor: chrome.line }]}>
+      {[
+        ["AdminDashboard", "Home", "grid-outline"],
+        ["AdminOrders", "Orders", "receipt-outline"],
+        ["AdminProducts", "Products", "cube-outline"],
+        ["tools", "All tools", "apps-outline"],
+        ["Home", "Store", "storefront-outline"],
+      ].map(([key, label, icon]) => {
+        const selected = current === key || (key === "AdminOrders" && current === "AdminOrderDetail");
+        const color = selected ? chrome.linkOnText : chrome.inkSoft;
+        return (
+          <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected }}
+            accessibilityLabel={key === "Home" ? "Exit to store" : label}
+            onPress={() => key === "tools" ? setPaletteOpen(true) : stackNav.navigate(key)}
+            style={({ hovered, pressed }) => [
+              styles.quickLink,
+              { backgroundColor: selected ? chrome.linkOnBg : hovered || pressed ? chrome.linkHover : "transparent" },
+            ]}>
+            <Ionicons name={icon} size={18} color={color} />
+            <Text style={{ color, fontSize: 12, fontFamily: ADMIN_FONT.semibold }}>{label}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   ) : null;
 
@@ -287,7 +307,8 @@ export default function KankregAdminShell({ navigation, route, title, subtitle, 
 
       <View style={[styles.main, { backgroundColor: palette.mainBg }, canvasWash]}>
         {showBackLink ? (
-          <AdminBackLink navigation={navigation} label="Dashboard" style={styles.backLink} />
+          <AdminBackLink navigation={navigation} target={current === "AdminOrderDetail" ? "AdminOrders" : "AdminReturns"}
+            label={current === "AdminOrderDetail" ? "All orders" : "All returns"} style={styles.backLink} />
         ) : null}
 
         <View style={isPhone ? { paddingHorizontal: pageGutter } : null}>
@@ -403,7 +424,7 @@ const styles = StyleSheet.create({
   },
   shellStack: { flexDirection: "column" },
   side: {
-    width: Platform.select({ web: 240, default: 224 }),
+    width: Platform.select({ web: 254, default: 224 }),
     paddingVertical: 18,
     paddingHorizontal: 10,
     flexDirection: "column",
@@ -450,6 +471,9 @@ const styles = StyleSheet.create({
     borderColor: "rgba(232,200,90,0.28)",
     backgroundColor: "rgba(232,200,90,0.08)",
   },
+  quickNav: { flexDirection: "row", padding: 6, gap: 2, borderBottomWidth: 1, flexWrap: "wrap" },
+  quickLink: { flex: 1, minWidth: 55, minHeight: 54, gap: 4, alignItems: "center", justifyContent: "center", borderRadius: 11 },
+  searchReset: { minHeight: 36, paddingHorizontal: 6, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   sideSearch: { paddingHorizontal: 4, marginBottom: 8 },
   sideEmpty: {
     paddingHorizontal: 12,
@@ -570,7 +594,7 @@ const styles = StyleSheet.create({
   navBadgeTextRed: { color: "#FFFFFF" },
   sideLinkHint: {
     marginTop: 1,
-    fontSize: 10.5,
+    fontSize: Platform.OS === "web" ? 12 : 10.5,
     color: KANKREG_PALETTE.inkFaint,
     fontFamily: ADMIN_FONT.regular,
   },

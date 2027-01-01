@@ -77,12 +77,16 @@ function issueAuthResponse(user, res) {
 }
 
 function serializePublicUser(user) {
+  const { sanitizeDefaultAddress } = require("../utils/shopLocation");
+  const address = user.defaultAddress
+    ? sanitizeDefaultAddress(user.defaultAddress, null)
+    : null;
   return {
     id: user._id,
     name: user.name,
     email: user.email,
     phone: user.phone || "",
-    defaultAddress: user.defaultAddress,
+    defaultAddress: address,
     isAdmin: user.isAdmin,
     isDeliveryPartner: Boolean(user.isDeliveryPartner),
     cartItems: user.cartItems || [],
@@ -286,14 +290,10 @@ async function updateProfile(req, res, next) {
     if (avatar !== undefined) {
       user.avatar = typeof avatar === "string" ? avatar.trim() : "";
     }
-    if (defaultAddress && typeof defaultAddress === "object") {
-      const { cleanMapCoord } = require("../utils/shopLocation");
-      user.defaultAddress = {
-        ...user.defaultAddress,
-        ...defaultAddress,
-        latitude: cleanMapCoord(defaultAddress.latitude ?? user.defaultAddress?.latitude, 90),
-        longitude: cleanMapCoord(defaultAddress.longitude ?? user.defaultAddress?.longitude),
-      };
+    if (defaultAddress && typeof defaultAddress === "object" && !Array.isArray(defaultAddress)) {
+      const { sanitizeDefaultAddress } = require("../utils/shopLocation");
+      user.defaultAddress = sanitizeDefaultAddress(defaultAddress, user.defaultAddress);
+      user.markModified("defaultAddress");
     }
 
     await user.save();

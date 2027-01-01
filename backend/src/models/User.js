@@ -105,16 +105,22 @@ const userSchema = new mongoose.Schema(
       trim: true,
     },
     defaultAddress: {
-      addressType: { type: String, default: "Home", trim: true },
-      houseNumber: { type: String, default: "", trim: true },
-      line1: { type: String, default: "", trim: true },
-      landmark: { type: String, default: "", trim: true },
-      city: { type: String, default: "", trim: true },
-      state: { type: String, default: "", trim: true },
-      postalCode: { type: String, default: "", trim: true },
-      country: { type: String, default: "", trim: true },
-      latitude: { type: Number, default: null },
-      longitude: { type: Number, default: null },
+      type: new mongoose.Schema(
+        {
+          addressType: { type: String, default: "Home", trim: true },
+          houseNumber: { type: String, default: "", trim: true },
+          line1: { type: String, default: "", trim: true },
+          landmark: { type: String, default: "", trim: true },
+          city: { type: String, default: "", trim: true },
+          state: { type: String, default: "", trim: true },
+          postalCode: { type: String, default: "", trim: true },
+          country: { type: String, default: "", trim: true },
+          latitude: { type: Number, default: null },
+          longitude: { type: Number, default: null },
+        },
+        { _id: false }
+      ),
+      default: () => ({}),
     },
     isAdmin: {
       type: Boolean,

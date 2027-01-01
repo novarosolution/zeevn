@@ -61,7 +61,7 @@ export default function AboutPremiumHero({
           {eyebrow}
         </Text>
       ) : null}
-      <Text style={[styles.title, isMobileWeb && styles.titlePhone, { color: ink }]}>{title}</Text>
+      <Text accessibilityRole="header" aria-level={1} style={[styles.title, isMobileWeb && styles.titlePhone, { color: ink }]}>{title}</Text>
       {subtitle ? (
         <Text style={[styles.subtitle, isMobileWeb && styles.subtitlePhone, { color: soft }]}>{subtitle}</Text>
       ) : null}

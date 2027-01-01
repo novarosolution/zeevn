@@ -17,6 +17,33 @@ export default function AdminDataTable({ columns, rows, keyExtractor, onRowPress
   const styles = useMemo(() => createStyles(chrome, Boolean(onRowPress)), [chrome, onRowPress]);
   const getKey = keyExtractor || ((row, i) => String(row.id || row._id || i));
 
+  // Recent orders have ten columns. Narrow screens show the same fields as labelled rows.
+  if (compact && Platform.OS === "web" && rows.length && onRowPress) {
+    return (
+      <View style={styles.table}>
+        {rows.map((row, index) => (
+          <Pressable key={getKey(row, index)} onPress={() => onRowPress(row)}
+            accessibilityRole="button" accessibilityLabel={"Open order " + (row.orderNumber || row._id || index + 1)}
+            style={({ hovered, pressed }) => [styles.record, (hovered || pressed) && styles.trHover]}>
+            {columns.filter((col) => col.label).map((col) => {
+              const cell = col.render ? col.render(row) : row[col.key];
+              return (
+                <View key={col.key} style={styles.recordLine}>
+                  <Text style={styles.recordName}>{col.label}</Text>
+                  <View style={{ flex: 1, minWidth: 0, alignItems: "flex-end" }}>
+                    {typeof cell === "string" || typeof cell === "number"
+                      ? <Text style={[styles.tdText, col.strong && styles.tdStrong]}>{cell}</Text> : cell}
+                  </View>
+                </View>
+              );
+            })}
+            <Text style={styles.recordOpen}>View order →</Text>
+          </Pressable>
+        ))}
+      </View>
+    );
+  }
+
   return (
     <ScrollView horizontal={compact} showsHorizontalScrollIndicator={compact} style={compact ? styles.hScroll : null}>
       <View style={[styles.table, compact && styles.tableMin]}>
@@ -67,7 +94,7 @@ export default function AdminDataTable({ columns, rows, keyExtractor, onRowPress
                 key={getKey(row, rowIdx)}
                 onPress={() => onRowPress(row)}
                 accessibilityRole={Platform.OS === "web" ? "link" : "button"}
-                accessibilityLabel="Open row"
+                accessibilityLabel={"Open " + (row.name || row.orderNumber || row._id || "row " + (rowIdx + 1))}
                 style={({ pressed, hovered }) => [
                   styles.tr,
                   styles.trInteractive,
@@ -99,6 +126,10 @@ export default function AdminDataTable({ columns, rows, keyExtractor, onRowPress
 
 function createStyles(chrome, interactive) {
   return StyleSheet.create({
+    record: { padding: 16, gap: 9, borderBottomColor: chrome.line, borderBottomWidth: 1 },
+    recordLine: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 },
+    recordName: { color: chrome.inkSoft, minWidth: 80, fontSize: 13, fontFamily: ADMIN_FONT.medium },
+    recordOpen: { color: chrome.linkOnText, fontSize: 14, fontFamily: ADMIN_FONT.semibold, marginTop: 4 },
     hScroll: { marginHorizontal: -6 },
     table: { width: "100%" },
     tableMin: { minWidth: 640 },

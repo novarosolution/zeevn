@@ -25,6 +25,7 @@ import BottomNavBar from "../components/BottomNavBar";
 import AuthGateShell from "../components/AuthGateShell";
 import CustomerScreenShell from "../components/CustomerScreenShell";
 import KankregUnifiedPageHeader from "../components/kankreg/KankregUnifiedPageHeader";
+import KankregCustomerPageHeader from "../components/kankreg/KankregCustomerPageHeader";
 import { useAuth } from "../context/AuthContext";
 import { hasRealPoint } from "../utils/geoCoord";
 import { useLiveSocket } from "../context/LiveSocketContext";
@@ -127,7 +128,7 @@ function DeliveryStatusPill({ status, styles, c, reducedMotion }) {
 export default function DeliveryDashboardScreen({ navigation }) {
   const { colors: c, shadowPremium, isDark } = useTheme();
   const styles = useMemo(() => createStyles(c, isDark), [c, isDark]);
-    const reducedMotion = useReducedMotion();
+  const reducedMotion = useReducedMotion();
   const { isAuthenticated, token, user, isAuthLoading, updateStoredUser } = useAuth();
   const [profileHydrated, setProfileHydrated] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -277,7 +278,6 @@ export default function DeliveryDashboardScreen({ navigation }) {
     return () => {
       cancelled = true;
     };
-    // Intentionally omit updateStoredUser: it changes when `user` updates and would retrigger this effect in a loop.
   }, [isAuthLoading, isAuthenticated, token, updateStoredUser]);
 
   const load = useCallback(async () => {
@@ -298,7 +298,8 @@ export default function DeliveryDashboardScreen({ navigation }) {
     load();
   }, [profileHydrated, isAuthLoading, isAuthenticated, user?.isDeliveryPartner, load]);
 
-  const { on: onLiveEvent } = useLiveSocket();
+  const { on: onLiveEvent, connected } = useLiveSocket();
+  const DeliveryHeader = Platform.OS === "web" ? KankregCustomerPageHeader : KankregUnifiedPageHeader;
   const partnerId = String(user?.id || user?._id || "");
   useEffect(() => {
     // The profile calls the id `id`. An empty one would treat every unassigned order as this rider's and drop their own.
@@ -449,14 +450,15 @@ export default function DeliveryDashboardScreen({ navigation }) {
         style={customerScrollFill}
         showsVerticalScrollIndicator={false}
       >
-        <KankregUnifiedPageHeader
+        <DeliveryHeader
           eyebrow="Partner"
           title="Delivery dashboard"
           subtitle="Assigned orders & status"
           navigation={navigation}
           right={
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <PremiumChip label="● Online" tone="success" size="sm" />
+              <PremiumChip label={connected ? "Live updates on" : "Live updates off"}
+                tone={connected ? "green" : "neutral"} size="sm" />
               <Text style={{ fontSize: 13, color: c.textMuted }}>
                 {orders.length} assigned
               </Text>
@@ -567,7 +569,7 @@ export default function DeliveryDashboardScreen({ navigation }) {
             </View>
           ) : null}
 
-          {!loading && orders.length === 0 ? (
+          {!loading && !error && orders.length === 0 ? (
             <PremiumEmptyState
               iconName="bicycle-outline"
               title="No active deliveries"

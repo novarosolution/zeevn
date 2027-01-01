@@ -1,4 +1,4 @@
-package com.novarosolution.kankreg
+package com.novarosolution.zeevan
 import expo.modules.splashscreen.SplashScreenManager
 
 import android.os.Build

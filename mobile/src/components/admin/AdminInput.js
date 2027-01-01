@@ -28,6 +28,7 @@ export default function AdminInput({
   autoFocus,
   autoCapitalize = "none",
   inputMode,
+  accessibilityLabel,
   onBlur,
   onFocus,
   onSubmitEditing,
@@ -66,6 +67,8 @@ export default function AdminInput({
         {icon ? <Ionicons name={icon} size={15} color={chrome.inkFaint} /> : null}
         {prefix ? <Text style={styles.affix}>{prefix}</Text> : null}
         <TextInput
+          accessibilityLabel={accessibilityLabel || label || placeholder}
+          {...(Platform.OS === "web" ? { "aria-invalid": Boolean(error) } : {})}
           value={value == null ? "" : String(value)}
           onChangeText={handleChange}
           placeholder={placeholder}
@@ -91,7 +94,7 @@ export default function AdminInput({
         />
         {suffix ? <Text style={styles.affix}>{suffix}</Text> : null}
       </View>
-      {error ? <Text style={styles.error}>{error}</Text> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
+      {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
   );
 }

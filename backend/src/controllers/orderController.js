@@ -1131,9 +1131,12 @@ async function updateMyOrderAddress(req, res, next) {
       }
     }
 
+    const prevShip =
+      order.shippingAddress && typeof order.shippingAddress.toObject === "function"
+        ? order.shippingAddress.toObject()
+        : order.shippingAddress || {};
     const mergedAddress = {
-      ...order.shippingAddress,
-      ...shippingAddress,
+      ...prevShip,
       fullName: String(shippingAddress.fullName || "").trim(),
       phone: String(shippingAddress.phone || "").trim(),
       addressType: String(shippingAddress.addressType || "Home").trim(),
@@ -1147,10 +1150,10 @@ async function updateMyOrderAddress(req, res, next) {
       note: String(shippingAddress.note || "").trim(),
       latitude: Number.isFinite(Number(shippingAddress.latitude))
         ? Number(shippingAddress.latitude)
-        : order.shippingAddress?.latitude ?? null,
+        : prevShip.latitude ?? null,
       longitude: Number.isFinite(Number(shippingAddress.longitude))
         ? Number(shippingAddress.longitude)
-        : order.shippingAddress?.longitude ?? null,
+        : prevShip.longitude ?? null,
     };
     order.shippingAddress = await resolveShippingCoordinates(mergedAddress);
 
@@ -1204,7 +1207,19 @@ async function updateAdminOrderDetails(req, res, next) {
         });
       }
       const { cleanMapCoord } = require("../utils/shopLocation");
-      const next = { ...order.shippingAddress, ...req.body.shippingAddress };
+      const prevShip =
+        order.shippingAddress && typeof order.shippingAddress.toObject === "function"
+          ? order.shippingAddress.toObject()
+          : order.shippingAddress || {};
+      const bodyShip =
+        req.body.shippingAddress && typeof req.body.shippingAddress === "object"
+          ? req.body.shippingAddress
+          : {};
+      const next = { ...prevShip };
+      for (const [key, value] of Object.entries(bodyShip)) {
+        if (key.startsWith("$") || key === "_doc" || key === "_id") continue;
+        next[key] = value;
+      }
       next.latitude = cleanMapCoord(next.latitude, 90);
       next.longitude = cleanMapCoord(next.longitude);
       order.shippingAddress = next;

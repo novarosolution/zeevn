@@ -22,7 +22,7 @@ export default forwardRef(function QCommerceSearchField(
   },
   ref
 ) {
-  const { colors: c } = useTheme();
+  const { colors: c, isDark } = useTheme();
   const semantic = getSemanticColors(c);
   return (
     <Pressable
@@ -30,7 +30,7 @@ export default forwardRef(function QCommerceSearchField(
         styles.wrap,
         premium ? styles.wrapPremium : null,
         {
-          backgroundColor: premium ? ALCHEMY.cardBg : c.searchBarFill,
+          backgroundColor: premium && !isDark ? ALCHEMY.cardBg : c.searchBarFill,
           borderColor: premium ? "rgba(31, 92, 71, 0.35)" : c.searchBarBorder,
         },
         hovered && Platform.OS === "web"
@@ -65,12 +65,13 @@ export default forwardRef(function QCommerceSearchField(
       <Ionicons
         name="search"
         size={icon.md}
-        color={premium ? ALCHEMY.brownMuted : semantic.text.secondary}
+        color={premium && !isDark ? ALCHEMY.brownMuted : semantic.text.secondary}
         style={styles.searchIcon}
       />
       <TextInput
         ref={ref}
         style={[styles.input, { color: c.textPrimary, fontFamily: fonts.regular }]}
+        accessibilityLabel={placeholder}
         placeholder={placeholder}
         placeholderTextColor={c.textMuted}
         value={value}

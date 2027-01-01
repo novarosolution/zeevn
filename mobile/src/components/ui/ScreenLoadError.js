@@ -30,14 +30,14 @@ export default function ScreenLoadError({
         </View>
         <Text style={styles.title}>{screenName} could not open</Text>
         <Text style={styles.message}>
-          Something went wrong while loading this page. The error details are shown below.
+          Please try again. If the page still won’t open, return to the shop.
         </Text>
-        <View style={styles.detailBox}>
+        {__DEV__ && <View style={styles.detailBox}>
           <Text style={styles.detailLabel}>Error</Text>
           <Text selectable style={styles.detailText}>
             {detailText}
           </Text>
-        </View>
+        </View>}
         {onRetry ? (
           <Pressable
             onPress={onRetry}
@@ -52,6 +52,7 @@ export default function ScreenLoadError({
             <Text style={styles.retryText}>Retry</Text>
           </Pressable>
         ) : null}
+        {Platform.OS === "web" && <a href="/shop" style={{ color: c.textPrimary, padding: 14 }}>Return to shop</a>}
       </ScrollView>
     </View>
   );

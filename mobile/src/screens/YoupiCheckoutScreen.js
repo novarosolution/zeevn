@@ -40,7 +40,7 @@ export default function YoupiCheckoutScreen({ navigation, route }) {
   return (
     <View style={[styles.root, { paddingTop: Math.max(insets.top, 12) }]}>
       <View style={styles.bar}>
-        <Pressable onPress={finish} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Close payment">
+        <Pressable onPress={() => replaceCustomerRoute(navigation, "MyOrders")} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Close payment">
           <Ionicons name="close" size={20} color="#1c1917" />
           <Text style={styles.closeText}>Close</Text>
         </Pressable>

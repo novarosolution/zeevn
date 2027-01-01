@@ -28,7 +28,7 @@
         <key>CFBundleURLSchemes</key>
         <array>
           <string>zeevan</string>
-          <string>com.novarosolution.kankreg</string>
+          <string>com.novarosolution.zeevan</string>
         </array>
       </dict>
       <dict>
